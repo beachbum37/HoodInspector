@@ -1,8 +1,17 @@
 # Hood Inspector: website build plan
 
-Status: draft v0.3 (2026-12-04). Covers product scope, visual design system, information architecture, the AI engine, and a phased build order.
+Status: draft v0.4 (2026-12-04). Covers product scope, visual design system, information architecture, the AI engine, and a phased build order.
 
 **Scope of this document: the website.** The companion mobile app handles all photo scanning (odometer, receipts, shop estimates, scan printouts). Both share one backend, so anything the app captures shows up on the website.
+
+**Decisions so far**
+| Decision | Answer |
+|---|---|
+| Name | **Hood Inspector** (final) |
+| Market | US-wide |
+| Audience | Consumers, not dealers |
+| Ships first | **The app** (runs the first test with photos). The website follows, focused on code checking. |
+| Shop handoff | An existing shop / mobile-mechanic network, not our own directory |
 
 ---
 
@@ -47,7 +56,7 @@ The independent-shop handoff and "what can wait" triage both work against a deal
 ### Revenue, and where each one appears in the UI
 | Revenue line | Where it shows up | Phase | Notes |
 |---|---|---|---|
-| **Repair leads** to independent shops / mobile mechanics | "Send to a trusted shop" on every triage card and estimate | 1 | This is the first test's success metric. Start with a partner marketplace or referral network, not our own directory. |
+| **Repair leads** to independent shops / mobile mechanics | "Send to a trusted shop" on every triage card and estimate | 1 | This is the first test's success metric. Through an existing shop / mobile-mechanic network (decided). Candidates to evaluate: RepairPal (certified shop network), Openbay (shop marketplace), Wrench and YourMechanic (mobile). Confirm each one's referral/API terms and US coverage. |
 | **Insurance leads** (InsureSave / InsureProof) | Account → "Check if you're overpaying"; renewal-window nudge; rideshare-gap prompt | 3 (test interest in 1) | US-wide: the verified low-mileage angle is strongest in California (mandatory rating factor). Elsewhere, lead with general quote comparison and the rideshare coverage gap, which applies in every state. |
 | **Mobile repair** | Shown as a handoff option next to shops | 1–2 | Referral/marketplace partner only; we don't run technicians. |
 | **Sell / trade-in timing leads** to dealers | Schedule view, when a big-ticket milestone is ~5k miles away (timing belt, transmission service, 100k service): "This service runs $X. Here's what your car is worth today." | 2 | The AI schedule already knows these milestones and their costs, so this is a natural add-on. Keep it informational, never pushy. |
@@ -62,7 +71,7 @@ US-wide launch. Recommendation: **build for general consumers, go after rideshar
 ### First test (what phase 1 must prove)
 The brief's test: *scan or estimate → items sorted Now / Soon / Optional with a fair price → "send to trusted shop" → measure how many go on to a shop handoff or insurance quote.*
 
-Because photo scanning lives in the app, the website version of the test uses **typed input**: enter codes from the AutoZone printout, or type/paste the estimate's line items. The app version (photo in) can run the same test with less friction. Track for both:
+**The app runs this test first** (photo of the scan or estimate in). The website's version uses typed codes and follows once the app has proved the flow. Track for both:
 - Started triage → saw results → clicked "Send to trusted shop" → shop confirmed contact
 - Clicked an insurance prompt → started a quote
 - Time from landing to triage result (target: under 90 seconds without an account)
@@ -241,7 +250,7 @@ Grounded in the vehicle, mileage, service history, active codes and their cached
 - **Hard-coded safety rules** that don't depend on AI output: flashing check-engine light, brake warnings, overheating, oil pressure, fuel smell → "stop driving / get it checked now" banner.
 - Every AI result stores its sources, model, prompt version and generation date. No sources or low confidence → shown with "verify in your owner's manual" styling, never as a confident answer.
 - Structured outputs with a fixed schema, validated server-side before saving or display.
-- **Accuracy test set before launch:** ~50 popular vehicle configs with known OEM schedules and ~100 common codes with known answers. Run it on every prompt or model change. Hand-review the top ~100 configs by traffic (they will cover most users).
+- **Vetting before launch:** see 5.7. The vetted answers become a test set that is re-run on every prompt or model change.
 - "Report a problem" on every AI card feeds a review queue.
 
 ### 5.5 Model and cost
@@ -257,6 +266,24 @@ Grounded in the vehicle, mileage, service history, active codes and their cached
 | Cross-check for AI results | CarMD (optional) | Later | No longer the core data source. Could spot-check AI schedules/costs on a sample, or be dropped. |
 | OEM diagnostic flowcharts | MOTOR | Later | Enterprise pricing; only if AI accuracy on the test set isn't good enough for some makes. |
 | Live odometer | Smartcar | Later / optional | ~$1.99/vehicle/mo is too much for free users; possible paid tier or insurer-funded. |
+
+### 5.7 Vetting the AI (before launch)
+The app's first test (photo → triage) runs on the same AI engine as the website, so this vetting is needed whichever ships first. Do it once and both products use it. Vet **codes first**, because the first test depends on them; schedules can start smaller because they are supporting context.
+
+**Codes: ~100 codes, reviewed by a mechanic**
+- *Which codes:* the most common check-engine codes seen at retail scans (published "top codes / top repairs" lists, e.g. CarMD's annual Vehicle Health Index), then replaced over time by the codes the app actually sees.
+- *Who:* an ASE-certified technician on contract. This needs real shop judgment (urgency, likely causes, fair price), which an owner's manual can't give.
+- *How:* an internal review page shows each AI card with checkboxes: urgency right/wrong, top cause present in the top 3, anything missing or dangerous, price range plausible. Each code is checked as a generic answer plus spot-checks on 2–3 popular vehicles where the cause usually differs.
+- *Pass bar (proposed):* urgency 100% correct on safety-critical codes (misfire with flashing light, overheating, brakes, oil pressure); the reviewer's top cause appears in the AI's top 3 for ≥90% of codes.
+- *Effort:* about 10–15 minutes per code → roughly 20–25 hours of technician time.
+
+**Schedules: start with ~25 vehicles, checked against the owner's manual**
+- *Which vehicles:* the most common on US roads (full-size pickups, RAV4, CR-V, Camry, Civic, Equinox, Rogue, …), in their most common recent model years.
+- *Who:* doesn't need a mechanic. The owner's manual maintenance schedule (free on most manufacturer owner sites) is the answer key, so you or an assistant can compare item by item.
+- *How:* the same review page: for each item, interval matches / wrong / missing / extra.
+- *Pass bar (proposed):* ≥95% of items match the manual's interval; nothing safety-related missing (brake fluid, timing belt).
+- *Effort:* about 20–30 minutes per vehicle → roughly 10–12 hours for 25. Grow toward 100 as traffic shows which cars matter.
+- Vehicles outside the vetted set show the schedule with "AI-generated: verify against your owner's manual" styling.
 
 ### Mileage record (needed for InsureProof; strongest in California)
 Each reading stores: value, unit, **source** (`receipt` > `odometer_photo` > `manual`), date taken, and a link to the source document. App captures carry photo hashes; web entries are marked `manual` (weakest proof). Annualized mileage is shown only once there are ≥2 readings at least ~30 days apart.
@@ -299,23 +326,27 @@ ai_runs(id, task, model, prompt_version, input_tokens, output_tokens, cost, crea
 
 ## 7. Build phases
 
-**Phase 1: The first test (triage → handoff), plus the core it needs**
-- Logged-out triage (`/check`): typed codes or typed/pasted estimate lines → Now / Soon / Optional + fair price
-- AI code lookup with triage card; public `/codes/:code` SEO pages (generic + per popular vehicle)
-- AI schedule engine + cache (pre-generated for top vehicle configs). It powers "check first" and "is this due anyway?" on the triage card
-- Labor-rate table by 3-digit ZIP, US-wide
-- **"Send to a trusted shop"** via one partner network or referral program (mobile mechanics included)
-- Funnel tracking from section 2; a simple "interested in lowering your insurance?" prompt to measure demand before building the insurance flow
-- Add vehicle, accounts, maintenance dashboard + mileage timeline, recalls
-- Accuracy test set + "How we got this" + report-a-problem
-- Design system v1 (tokens, type, components: tag, card, timeline, big-number)
-- *Done when:* a visitor with no account gets a triage result in under 90 seconds; a cached code lookup returns in under 3s; the test set passes the agreed accuracy bar; handoff and insurance-interest rates are being measured.
+The app ships first. These are the **website's** phases, lined up with it.
 
-**Phase 2: Connect the app + retention**
-- App captures (receipts, odometer, estimates, scan printouts) flow into web history, mileage and triage
-- Symptom helper (chat)
-- Reminder emails tied to the schedule
-- Mileage history + annualized estimate (≥2 readings)
+**Phase 0: Shared engine (before the app launches)**
+- AI code engine and AI schedule engine, cache, labor-rate table by 3-digit ZIP
+- Vetting (5.7): ~100 codes by a technician, ~25 vehicle schedules against owner's manuals
+- Shop / mobile-mechanic network partnership signed and integrated
+- Funnel tracking
+
+**Phase 1: Code-checking website (launches alongside or soon after the app)**
+- Public `/codes/:code` pages (generic + per popular vehicle) built from the vetted engine. Search traffic takes months to build, so publishing early pays off.
+- `/check`: typed codes + vehicle + mileage → triage card → **Send to a trusted shop**. No account needed.
+- `/get-the-app` and app prompts on every page ("Scan your estimate with the app")
+- "How we got this" + report-a-problem on every AI card
+- Design system v1 (tokens, type, components: tag, card, big-number), shared with the app
+- *Done when:* a visitor with no account gets a triage result in under 90 seconds; cached lookups return in under 3s; handoff rate is measured.
+
+**Phase 2: Logged-in website (the app's data on the web)**
+- Accounts shared with the app; garage, maintenance dashboard + mileage timeline, recalls
+- App captures (receipts, odometer, estimates, scan printouts) show in history and triage
+- Estimate triage on the web (app-scanned or typed)
+- Symptom helper (chat); reminder emails
 - Sell / trade-in timing prompt before big-ticket milestones
 - Rideshare tools: Jan 1 odometer prompt, business-miles log
 
@@ -340,8 +371,6 @@ ai_runs(id, task, model, prompt_version, input_tokens, output_tokens, cost, crea
 ---
 
 ## 10. Open questions
-1. **Partner for "Send to a trusted shop":** an existing shop or mobile-mechanic network (faster, revenue share) or our own vetted list (slower, more control)? Phase 1 depends on this.
-2. **First test on web or app first?** The web version uses typed codes/estimates; the app version uses photos and has less friction. Which ships first decides which one we measure first.
-3. Accuracy bar: what share of the test set must match the OEM schedule before launch (e.g. 95% of items within the stated interval)?
-4. Brand name: is "Hood Inspector" the product name or a working title? It affects the logo and accent color.
-5. Insurance outside California: will InsureSave run quotes in every state, or does phase 3 need a licensed lead partner for states you don't cover?
+1. **Which shop network?** Pick one or two of RepairPal, Openbay, Wrench, YourMechanic to approach, based on their referral terms and coverage.
+2. **Accuracy bars:** are the proposed pass bars in 5.7 right (100% urgency on safety codes, 90% top-3 cause, 95% schedule match)?
+3. **Insurance outside InsureSave's states:** where InsureSave can't quote, do we send the lead to an outside licensed agency or lead buyer (outbound), or just not show the insurance prompt in those states?
