@@ -58,7 +58,7 @@ export default function Settings() {
         <SectionTitle>Security</SectionTitle>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Body style={{ flex: 1 }}>Lock app with Face ID / fingerprint</Body>
-          <Switch value={settings.biometricLock} onValueChange={toggleLock} trackColor={{ true: colors.primary }} />
+          <Switch value={settings.biometricLock} onValueChange={toggleLock} trackColor={{ true: colors.primary }} thumbColor={colors.ink} />
         </View>
       </Card>
 

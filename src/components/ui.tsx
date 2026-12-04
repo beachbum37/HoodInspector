@@ -6,14 +6,14 @@ import { formatDate, fromISODate, toISODate } from '@/lib/dates';
 import { colors, fonts, radius, space } from '@/lib/theme';
 
 export function Logo({ size = 44 }: { size?: number }) {
-  // An odometer gauge built from views: blue rounded tile, ivory dial ring, needle and hub.
+  // An odometer gauge built from views: lime rounded tile, dark dial ring, needle and hub.
   const ring = size * 0.62;
   const needle = ring * 0.42;
   return (
     <View style={{ width: size, height: size, backgroundColor: colors.primary, borderRadius: size * 0.24, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Hood Inspector logo">
-      <View style={{ width: ring, height: ring, borderRadius: ring / 2, borderWidth: Math.max(2, size * 0.07), borderColor: colors.ivory, borderBottomColor: 'transparent', transform: [{ rotate: '0deg' }] }} />
-      <View style={{ position: 'absolute', width: Math.max(2, size * 0.06), height: needle, backgroundColor: colors.ivory, borderRadius: size, top: size / 2 - needle, left: size / 2 - Math.max(2, size * 0.06) / 2, transform: [{ translateY: needle / 2 }, { rotate: '40deg' }, { translateY: -needle / 2 }] }} />
-      <View style={{ position: 'absolute', width: size * 0.14, height: size * 0.14, borderRadius: size, backgroundColor: colors.ivory, top: size / 2 - size * 0.07, left: size / 2 - size * 0.07 }} />
+      <View style={{ width: ring, height: ring, borderRadius: ring / 2, borderWidth: Math.max(2, size * 0.07), borderColor: colors.bg, borderBottomColor: 'transparent', transform: [{ rotate: '0deg' }] }} />
+      <View style={{ position: 'absolute', width: Math.max(2, size * 0.06), height: needle, backgroundColor: colors.bg, borderRadius: size, top: size / 2 - needle, left: size / 2 - Math.max(2, size * 0.06) / 2, transform: [{ translateY: needle / 2 }, { rotate: '40deg' }, { translateY: -needle / 2 }] }} />
+      <View style={{ position: 'absolute', width: size * 0.14, height: size * 0.14, borderRadius: size, backgroundColor: colors.bg, top: size / 2 - size * 0.07, left: size / 2 - size * 0.07 }} />
     </View>
   );
 }
@@ -42,7 +42,7 @@ export function Body({ children, muted, style }: { children: ReactNode; muted?: 
 type BtnProps = { title: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger' | 'ghost'; disabled?: boolean; style?: ViewStyle };
 export function Button({ title, onPress, variant = 'primary', disabled, style }: BtnProps) {
   const bg = { primary: colors.primary, secondary: colors.surface, danger: colors.surface, ghost: 'transparent' }[variant];
-  const fg = { primary: colors.white, secondary: colors.primaryDark, danger: colors.alert, ghost: colors.primaryDark }[variant];
+  const fg = { primary: colors.onPrimary, secondary: colors.primaryText, danger: colors.alert, ghost: colors.primaryText }[variant];
   return (
     <Pressable
       accessibilityRole="button"
@@ -59,7 +59,7 @@ export function Field({ label, hint, style, ...props }: TextInputProps & { label
   return (
     <View style={{ marginBottom: space(3), flex: 1 }}>
       <Text style={s.label}>{label}</Text>
-      <TextInput placeholderTextColor={colors.inkMuted} style={[s.input, style]} {...props} />
+      <TextInput placeholderTextColor={colors.inkMuted} keyboardAppearance="dark" style={[s.input, style]} {...props} />
       {hint ? <Text style={s.hint}>{hint}</Text> : null}
     </View>
   );
@@ -102,7 +102,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
           const on = o.value === value;
           return (
             <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)} style={[s.chip, on && s.chipOn]}>
-              <Text style={{ color: on ? colors.white : colors.ink, fontSize: 14 }}>{o.label}</Text>
+              <Text style={{ color: on ? colors.onPrimary : colors.ink, fontSize: 14 }}>{o.label}</Text>
             </Pressable>
           );
         })}
@@ -111,8 +111,9 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
   );
 }
 
-export function Badge({ text, tone }: { text: string; tone: 'ok' | 'warn' | 'alert' | 'muted' }) {
-  const map = { ok: [colors.okSoft, colors.ok], warn: [colors.warnSoft, colors.warn], alert: [colors.alertSoft, colors.alert], muted: [colors.ivoryDeep, colors.inkMuted] } as const;
+export type Tone = 'ok' | 'warn' | 'alert' | 'info' | 'muted';
+export function Badge({ text, tone }: { text: string; tone: Tone }) {
+  const map = { ok: [colors.okSoft, colors.ok], warn: [colors.warnSoft, colors.warn], alert: [colors.alertSoft, colors.alert], info: [colors.infoSoft, colors.info], muted: [colors.bgDeep, colors.inkMuted] } as const;
   return (
     <View style={{ backgroundColor: map[tone][0], borderRadius: 999, paddingHorizontal: space(3), paddingVertical: space(1) }}>
       <Text style={{ color: map[tone][1], fontWeight: '600', fontSize: 13 }}>{text}</Text>
@@ -122,7 +123,7 @@ export function Badge({ text, tone }: { text: string; tone: 'ok' | 'warn' | 'ale
 
 export function ProgressBar({ pct }: { pct: number }) {
   return (
-    <View style={{ height: 10, borderRadius: 5, backgroundColor: colors.ivoryDeep, overflow: 'hidden' }} accessibilityLabel={`${pct} percent complete`}>
+    <View style={{ height: 10, borderRadius: 5, backgroundColor: colors.bgDeep, overflow: 'hidden' }} accessibilityLabel={`${pct} percent complete`}>
       <View style={{ width: `${pct}%`, height: '100%', backgroundColor: pct >= 100 ? colors.ok : colors.primary }} />
     </View>
   );
@@ -136,8 +137,8 @@ const s = StyleSheet.create({
   btnOutline: { borderWidth: 1.5, borderColor: colors.primary },
   btnText: { fontSize: 16, fontWeight: '700' },
   label: { color: colors.inkMuted, fontSize: 13, fontWeight: '600', marginBottom: space(1), textTransform: 'uppercase', letterSpacing: 0.6 },
-  input: { backgroundColor: colors.white, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, paddingHorizontal: space(3), paddingVertical: space(3), fontSize: 16, color: colors.ink, minHeight: 46, justifyContent: 'center' },
+  input: { backgroundColor: colors.input, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, paddingHorizontal: space(3), paddingVertical: space(3), fontSize: 16, color: colors.ink, minHeight: 46, justifyContent: 'center' },
   hint: { color: colors.inkMuted, fontSize: 12, marginTop: space(1) },
-  chip: { borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, paddingHorizontal: space(3.5), paddingVertical: space(2) },
+  chip: { borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: space(3.5), paddingVertical: space(2) },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
 });

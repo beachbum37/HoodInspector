@@ -1,0 +1,106 @@
+// POST /api/schedule  { year, make, model }  ->  { items, confidence, notes, model }
+// Runs on the server (EAS Hosting) so the Anthropic API key never ships in the app.
+// Set ANTHROPIC_API_KEY as a "sensitive" EAS environment variable (see README).
+
+import Anthropic from '@anthropic-ai/sdk';
+
+const MODEL = 'claude-opus-5-5';
+
+const ITEM_KEYS = [
+  'oil_change', 'tire_rotation', 'engine_air_filter', 'cabin_air_filter', 'brake_fluid', 'coolant',
+  'spark_plugs', 'transmission_fluid', 'timing_belt', 'drive_belt', 'differential_fluid',
+  'transfer_case_fluid', 'brake_inspection', 'valve_adjustment', 'fuel_filter', 'other',
+] as const;
+
+const SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['recognized', 'items', 'confidence', 'notes'],
+  properties: {
+    recognized: { type: 'boolean', description: 'false if this year/make/model is not a real vehicle you know' },
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['key', 'name', 'interval_miles', 'interval_months', 'note'],
+        properties: {
+          key: { type: 'string', enum: ITEM_KEYS },
+          name: { type: 'string' },
+          interval_miles: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
+          interval_months: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
+          note: { type: 'string' },
+        },
+      },
+    },
+    confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+    notes: { type: 'string' },
+  },
+} as const;
+
+const SYSTEM = `You provide manufacturer-recommended maintenance schedules for passenger vehicles sold in the United States.
+Give the schedule for NORMAL driving conditions, as printed in the owner's manual or the manufacturer's maintenance guide (for cars with an oil-life monitor, give the typical interval it produces and say so in the note).
+Rules:
+- Only include recurring service items with a stated interval. Use the item keys provided; use "other" only for a manufacturer-specific item, and name it clearly.
+- interval_miles and interval_months are the manufacturer's intervals. Use null when the manufacturer gives no interval of that kind.
+- Do not invent intervals. If you are not sure of this specific vehicle, give the schedule you are confident applies to its model line and engine, lower the confidence, and explain in notes.
+- If the year/make/model is not a real vehicle, set recognized to false and return no items.
+- Keep each note under 15 words. Keep notes (overall) under 40 words; mention that owners should confirm against their owner's manual.`;
+
+type Item = { key: string; name: string; interval_miles: number | null; interval_months: number | null; note: string };
+type Result = { recognized: boolean; items: Item[]; confidence: 'high' | 'medium' | 'low'; notes: string };
+
+const clean = (s: unknown, max: number) => (typeof s === 'string' ? s.trim().slice(0, max) : '');
+const okInterval = (n: unknown, max: number) => n === null || (Number.isInteger(n) && (n as number) > 0 && (n as number) <= max);
+
+function valid(r: Result): boolean {
+  return typeof r.recognized === 'boolean' && Array.isArray(r.items) && r.items.length <= 30 &&
+    r.items.every((i) => ITEM_KEYS.includes(i.key as (typeof ITEM_KEYS)[number]) && typeof i.name === 'string' &&
+      okInterval(i.interval_miles, 300_000) && okInterval(i.interval_months, 240) && (i.interval_miles !== null || i.interval_months !== null));
+}
+
+export async function POST(request: Request) {
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: 'bad_request' }, { status: 400 });
+  }
+  const year = clean(body.year, 4);
+  const make = clean(body.make, 40);
+  const model = clean(body.model, 60);
+  if (!/^(19[89]\d|20\d\d)$/.test(year) || !make || !model) {
+    return Response.json({ error: 'need_year_make_model' }, { status: 400 });
+  }
+  if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: 'not_configured' }, { status: 503 });
+
+  const client = new Anthropic();
+  try {
+    const response = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default', // if the main model declines, the API retries on a fallback model
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
+      system: SYSTEM,
+      messages: [{ role: 'user', content: `Vehicle: ${year} ${make} ${model}` }],
+    });
+    if (response.stop_reason === 'refusal' || response.stop_reason === 'max_tokens') {
+      return Response.json({ error: 'no_answer' }, { status: 502 });
+    }
+    const text = response.content.find((b) => b.type === 'text');
+    const result = JSON.parse(text && 'text' in text ? text.text : '') as Result;
+    if (!valid(result)) return Response.json({ error: 'invalid_answer' }, { status: 502 });
+    if (!result.recognized) return Response.json({ error: 'unknown_vehicle' }, { status: 404 });
+    return Response.json({
+      items: result.items.map((i) => ({ key: i.key, name: clean(i.name, 60), intervalMiles: i.interval_miles, intervalMonths: i.interval_months, note: clean(i.note, 120) || undefined })),
+      confidence: result.confidence,
+      notes: clean(result.notes, 300),
+      model: response.model,
+    });
+  } catch (e) {
+    if (e instanceof Anthropic.RateLimitError) return Response.json({ error: 'busy' }, { status: 503 });
+    if (e instanceof SyntaxError) return Response.json({ error: 'invalid_answer' }, { status: 502 });
+    return Response.json({ error: 'lookup_failed' }, { status: 502 });
+  }
+}

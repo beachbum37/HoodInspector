@@ -1,13 +1,16 @@
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
+import { MaintenanceRow } from '@/components/MaintenanceRow';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Badge, Body, Button, Card, SectionTitle } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
+import { milesPerYear, upcomingMaintenance } from '@/lib/maintenance';
 import { annualEstimate, formatMiles, latestReading, sortedReadings, vehicleName } from '@/lib/mileage';
 import { nextReadingDue } from '@/lib/reminders';
+import { useScheduleLookup } from '@/lib/useScheduleLookup';
 import { useStore } from '@/lib/store';
 import { colors, fonts, space } from '@/lib/theme';
 import type { Reading, Vehicle } from '@/lib/types';
@@ -43,13 +46,17 @@ export default function VehicleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { getVehicle, removeVehicle, removeReading, settings } = useStore();
   const [openId, setOpenId] = useState<string | undefined>();
+  const { looking } = useScheduleLookup(id);
   const v = getVehicle(id);
+
   if (!v) return <Body muted style={{ padding: space(4) }}>This vehicle was removed.</Body>;
 
   const last = latestReading(v);
   const est = annualEstimate(v);
   const readings = sortedReadings(v).reverse();
   const due = nextReadingDue(v, settings.reminderMonths);
+  const upcoming = v.schedule && last ? upcomingMaintenance(v, v.schedule).slice(0, 4) : [];
+  const rate = last ? milesPerYear(v, last.unit) : undefined;
 
   const confirmDeleteReading = (r: Reading) =>
     Alert.alert('Delete this reading?', `${formatMiles(r.value, r.unit)} on ${formatDate(r.date)}${r.photoUri ? ' and its photo' : ''} will be removed.`, [
@@ -91,6 +98,21 @@ export default function VehicleScreen() {
 
       <Button title="Log mileage" onPress={() => router.push(`/vehicle/${v.id}/reading`)} style={{ marginBottom: space(4) }} />
 
+      <Card>
+        <SectionTitle right={looking ? <ActivityIndicator color={colors.primary} /> : undefined}>Upcoming maintenance</SectionTitle>
+        {!last ? (
+          <Body muted>Log a reading and we’ll show what’s due next.</Body>
+        ) : !v.schedule ? (
+          <Body muted>Looking up the schedule for this vehicle…</Body>
+        ) : (
+          <>
+            {upcoming.map((u, i) => <MaintenanceRow key={u.item.key} u={u} unit={last.unit} last={i === upcoming.length - 1} />)}
+            {rate?.assumed ? <Body muted style={{ fontSize: 12, marginTop: space(2) }}>Timing assumes {formatMiles(rate.perYear, last.unit)} a year until you have two readings 30+ days apart.</Body> : null}
+            <Button title="See full schedule" variant="secondary" onPress={() => router.push(`/vehicle/${v.id}/maintenance`)} style={{ marginTop: space(3) }} />
+          </>
+        )}
+      </Card>
+
       {readings.length > 0 && (
         <Card>
           <SectionTitle>History</SectionTitle>
@@ -112,9 +134,9 @@ export default function VehicleScreen() {
 
 const styles = StyleSheet.create({
   big: { fontFamily: fonts.serif, fontSize: 40, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
-  mid: { fontFamily: fonts.serif, fontSize: 26, fontWeight: '700', color: colors.primaryDark, fontVariant: ['tabular-nums'] },
+  mid: { fontFamily: fonts.serif, fontSize: 26, fontWeight: '700', color: colors.primaryText, fontVariant: ['tabular-nums'] },
   row: { paddingVertical: space(3), borderBottomWidth: 1, borderBottomColor: colors.border, gap: space(3) },
-  thumb: { width: 56, height: 42, borderRadius: 6, backgroundColor: colors.ivoryDeep },
-  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 10, backgroundColor: colors.ivoryDeep },
+  thumb: { width: 56, height: 42, borderRadius: 6, backgroundColor: colors.bgDeep },
+  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 10, backgroundColor: colors.bgDeep },
   value: { fontSize: 17, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
 });

@@ -1,0 +1,46 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { estimatedToday, genericSchedule, milesPerYear, upcomingMaintenance } from '../maintenance.ts';
+import type { Vehicle } from '../types.ts';
+
+const car = (readings: [string, number][], serviced?: Vehicle['serviced']): Vehicle => ({
+  id: 'v', nickname: '', vin: '', year: '2019', make: 'Honda', model: 'Civic', createdAt: '', updatedAt: '', serviced,
+  readings: readings.map(([date, value], i) => ({ id: String(i), date, value, unit: 'mi', source: 'manual', createdAt: '' })),
+});
+
+test('assumes 10,000 miles a year until two readings exist', () => {
+  assert.deepEqual(milesPerYear(car([['2026-01-01', 40000]]), 'mi'), { perYear: 10000, assumed: true });
+  const two = milesPerYear(car([['2026-01-01', 40000], ['2026-07-02', 46000]]), 'mi');
+  assert.equal(two.assumed, false);
+  assert.equal(two.perYear, 12000);
+});
+
+test('projects today\'s mileage from the last reading', () => {
+  // 73 days at 10,000 mi/yr = 2,000 mi.
+  assert.equal(estimatedToday(car([['2026-01-01', 40000]]), '2026-03-15')?.miles, 42000);
+});
+
+test('next milestone and predicted date without service history', () => {
+  const list = upcomingMaintenance(car([['2026-01-01', 48000]]), genericSchedule('x'), '2026-01-01');
+  const oil = list.find((u) => u.item.key === 'oil_change')!;
+  assert.equal(oil.dueAtMiles, 50000);
+  assert.equal(oil.milesToGo, 2000);
+  assert.equal(oil.daysToGo, 73); // 2,000 mi at 10,000 mi/yr
+  assert.equal(oil.status, 'soon');
+  const plugs = list.find((u) => u.item.key === 'spark_plugs')!;
+  assert.equal(plugs.dueAtMiles, 100000);
+  assert.equal(plugs.status, 'later');
+  // Time-only item with no history can't be dated and sorts last.
+  assert.equal(list[list.length - 1].item.key, 'brake_fluid');
+  assert.equal(list[list.length - 1].status, 'unknown');
+});
+
+test('uses last service when known, and the time limit if it comes first', () => {
+  const v = car([['2026-01-01', 48000]], { oil_change: { miles: 47500, date: '2025-06-01' } });
+  const oil = upcomingMaintenance(v, genericSchedule('x'), '2026-01-01').find((u) => u.item.key === 'oil_change')!;
+  assert.equal(oil.dueAtMiles, 52500);
+  assert.equal(oil.dueDate, '2025-12-01'); // 6 months after the last change: overdue by date
+  assert.equal(oil.status, 'now');
+});

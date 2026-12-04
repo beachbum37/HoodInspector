@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Body, Button, Card, Logo, Title } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
+import { roughTime, upcomingMaintenance } from '@/lib/maintenance';
 import { formatMiles, latestReading, vehicleName } from '@/lib/mileage';
 import { useStore } from '@/lib/store';
 import type { Vehicle } from '@/lib/types';
@@ -14,6 +15,7 @@ import { colors, space } from '@/lib/theme';
 function VehicleRow({ v, reminderMonths }: { v: Vehicle; reminderMonths: number }) {
   const last = latestReading(v);
   const cover = [...v.readings].reverse().find((r) => r.photoUri)?.photoUri;
+  const next = v.schedule && last ? upcomingMaintenance(v, v.schedule)[0] : undefined;
   return (
     <Pressable accessibilityRole="button" onPress={() => router.push(`/vehicle/${v.id}`)}>
       <Card>
@@ -22,6 +24,9 @@ function VehicleRow({ v, reminderMonths }: { v: Vehicle; reminderMonths: number 
           <View style={{ flex: 1, gap: space(1) }}>
             <Text style={styles.name}>{vehicleName(v)}</Text>
             <Body muted>{last ? `${formatMiles(last.value, last.unit)} · ${formatDate(last.date)}` : 'No readings yet'}</Body>
+            {next && next.daysToGo !== undefined ? (
+              <Body muted style={{ fontSize: 13 }}>Next: {next.item.name.toLowerCase()} {next.daysToGo <= 0 ? 'is due' : `in ${roughTime(next.daysToGo)}`}</Body>
+            ) : null}
             <View style={{ flexDirection: 'row', marginTop: space(1) }}><StatusBadge vehicle={v} reminderMonths={reminderMonths} /></View>
           </View>
         </View>
@@ -34,7 +39,7 @@ export default function Home() {
   const { vehicles, settings } = useStore();
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.ivory }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: space(4), paddingBottom: space(12) }}>
         <View style={styles.header}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
@@ -43,7 +48,7 @@ export default function Home() {
           </View>
           <Link href="/settings" asChild>
             <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12}>
-              <Text style={{ fontSize: 22, color: colors.primaryDark }}>⚙︎</Text>
+              <Text style={{ fontSize: 22, color: colors.primaryText }}>⚙︎</Text>
             </Pressable>
           </Link>
         </View>
@@ -67,7 +72,7 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space(2) },
-  thumb: { width: 92, height: 58, borderRadius: 8, backgroundColor: colors.ivoryDeep },
+  thumb: { width: 92, height: 58, borderRadius: 8, backgroundColor: colors.bgDeep },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 18, fontWeight: '700', color: colors.ink },
 });

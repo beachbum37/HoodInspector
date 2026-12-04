@@ -23,6 +23,29 @@ export type Vehicle = {
   make: string;
   model: string;
   readings: Reading[];
+  schedule?: Schedule; // maintenance schedule looked up for this year/make/model
+  serviced?: Record<string, ServiceDone>; // last time each schedule item was done, by item key
   createdAt: string;
   updatedAt: string;
 };
+
+/** One line of a maintenance schedule, at normal (not severe) service intervals. */
+export type ScheduleItem = {
+  key: string; // stable id, e.g. "oil_change"
+  name: string;
+  intervalMiles: number | null;
+  intervalMonths: number | null;
+  note?: string;
+};
+
+export type Schedule = {
+  items: ScheduleItem[];
+  source: 'ai' | 'generic';
+  forVehicle: string; // "2019 Honda Civic": refetch when this changes
+  confidence?: 'high' | 'medium' | 'low';
+  notes?: string;
+  model?: string;
+  fetchedAt: string;
+};
+
+export type ServiceDone = { miles: number; date: ISODate };

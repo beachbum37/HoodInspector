@@ -1,21 +1,27 @@
+// Hood Inspector palette: dark-first with one signal-lime accent. Layout, type and
+// components follow InsureProof. Status colors (now / soon / optional / ok) are never
+// the accent, and status is always shown with text too, not color alone.
 export const colors = {
-  ivory: '#FFFDF3', // ivory background
-  ivoryDeep: '#F1ECD9', // placeholders, tracks, quiet panels
-  surface: '#FFFFFF',
-  border: '#E3DDC8',
-  ink: '#262B33',
-  inkMuted: '#667080',
-  primary: '#3B6FB6', // medium blue accent: title, logo, primary actions
-  primaryDark: '#2A5491',
-  primarySoft: '#DCE7F6',
-  accentBox: '#EEF4FC', // very light blue: renewal call-to-action box
-  alert: '#B4473C', // destructive actions and lapsed/expired states
-  alertSoft: '#F6DCD7',
-  warn: '#B7791F',
-  warnSoft: '#F8E7C7',
-  ok: '#4F8A57',
-  okSoft: '#DDEBDC',
-  white: '#FFFFFF',
+  bg: '#0E0F11', // page background
+  bgDeep: '#23262B', // placeholders, tracks, quiet panels
+  surface: '#17191C', // cards
+  input: '#0E0F11',
+  border: '#2A2E34',
+  ink: '#F2F2EF',
+  inkMuted: '#9AA0A6',
+  primary: '#D4FF3A', // signal lime: title, logo, primary actions
+  onPrimary: '#111214', // text on lime
+  primaryText: '#D4FF3A', // lime used as text/links
+  primarySoft: '#3B4614',
+  accentBox: '#1C2110', // lime-tinted panel: yearly mileage call-out
+  alert: '#FF5A4E', // "now": overdue, destructive actions
+  alertSoft: '#3A1714',
+  warn: '#FFB547', // "soon"
+  warnSoft: '#3A2A0E',
+  info: '#7FA7FF', // "optional" / later
+  infoSoft: '#172440',
+  ok: '#4BD18A', // done / healthy
+  okSoft: '#10301F',
 };
 
 export const radius = { sm: 8, md: 12, lg: 18 };

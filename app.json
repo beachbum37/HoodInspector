@@ -6,9 +6,9 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "backgroundColor": "#FFFDF3",
-    "primaryColor": "#3B6FB6",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0E0F11",
+    "primaryColor": "#D4FF3A",
     "ios": {
       "bundleIdentifier": "com.hoodinspector.app",
       "supportsTablet": true,
@@ -38,7 +38,7 @@
     "android": {
       "package": "com.hoodinspector.app",
       "adaptiveIcon": {
-        "backgroundColor": "#FFFDF3",
+        "backgroundColor": "#0E0F11",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -56,14 +56,15 @@
     },
     "web": {
       "favicon": "./assets/favicon.png",
-      "bundler": "metro"
+      "bundler": "metro",
+      "output": "server"
     },
     "plugins": [
       "expo-router",
       [
         "expo-notifications",
         {
-          "color": "#3B6FB6"
+          "color": "#D4FF3A"
         }
       ],
       [

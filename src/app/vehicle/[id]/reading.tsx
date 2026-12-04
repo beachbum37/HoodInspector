@@ -157,7 +157,7 @@ export default function LogReading() {
                       const on = String(c.value) === value.replace(/[^0-9]/g, '');
                       return (
                         <Pressable key={c.value} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => { setValue(String(c.value)); if (c.unit) setUnit(c.unit); }} style={[styles.chip, on && styles.chipOn]}>
-                          <Text style={{ color: on ? colors.white : colors.ink, fontSize: 15, fontVariant: ['tabular-nums'] }}>{c.value.toLocaleString('en-US')}</Text>
+                          <Text style={{ color: on ? colors.onPrimary : colors.ink, fontSize: 15, fontVariant: ['tabular-nums'] }}>{c.value.toLocaleString('en-US')}</Text>
                         </Pressable>
                       );
                     })}
@@ -220,8 +220,8 @@ export default function LogReading() {
 }
 
 const styles = StyleSheet.create({
-  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 10, backgroundColor: colors.ivoryDeep },
-  chip: { borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, paddingHorizontal: space(3.5), paddingVertical: space(2) },
+  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 10, backgroundColor: colors.bgDeep },
+  chip: { borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: space(3.5), paddingVertical: space(2) },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   bigInput: { fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'], borderRadius: radius.sm },
   bigNumber: { fontFamily: fonts.serif, fontSize: 34, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },

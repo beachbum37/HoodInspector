@@ -38,14 +38,14 @@ function LockGate({ children }: { children: React.ReactNode }) {
 
   if (!ready) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.ivory, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={colors.primary} />
       </View>
     );
   }
   if (settings.biometricLock && !unlocked) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.ivory, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 32 }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 32 }}>
         <Logo size={72} />
         <Title>Hood Inspector</Title>
         <Body muted>Your mileage record is locked.</Body>
@@ -61,16 +61,17 @@ function AppStack() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.ivory },
+        headerStyle: { backgroundColor: colors.bg },
         headerShadowVisible: false,
-        headerTintColor: colors.primaryDark,
+        headerTintColor: colors.primaryText,
         headerTitleStyle: { fontFamily: fonts.serif, color: colors.primary, fontWeight: '700' },
-        contentStyle: { backgroundColor: colors.ivory },
+        contentStyle: { backgroundColor: colors.bg },
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="add" options={{ title: 'Add a vehicle', presentation: 'modal' }} />
       <Stack.Screen name="vehicle/[id]/index" options={{ title: 'Vehicle' }} />
+      <Stack.Screen name="vehicle/[id]/maintenance" options={{ title: 'Maintenance' }} />
       <Stack.Screen name="vehicle/[id]/reading" options={{ title: 'Log mileage', presentation: 'modal' }} />
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
       <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
@@ -81,7 +82,7 @@ function AppStack() {
 export default function RootLayout() {
   return (
     <StoreProvider>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <LockGate>
         <AppStack />
       </LockGate>
