@@ -169,7 +169,7 @@ Result: drop straight into the dashboard with something already "due." If the sc
   - **Check first:** cheap things to rule out, drawn from the schedule (e.g. plugs due at 100k, and you're at 104k)
   - **Questions to ask the shop**
   - "How we got this" (sources, confidence)
-  - CTA: *Get this checked by an independent shop* (phase 3) · *Ask a follow-up* (symptom helper)
+  - CTA: **Send to a trusted shop** · *Ask a follow-up* (symptom helper)
 - When several codes are entered together, the AI looks at them as a set (e.g. multiple misfires plus a lean code point to a shared cause).
 
 **D. Estimate triage**
