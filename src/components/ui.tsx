@@ -1,0 +1,143 @@
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+
+import { formatDate, fromISODate, toISODate } from '@/lib/dates';
+import { colors, fonts, radius, space } from '@/lib/theme';
+
+export function Logo({ size = 44 }: { size?: number }) {
+  // An odometer gauge built from views: blue rounded tile, ivory dial ring, needle and hub.
+  const ring = size * 0.62;
+  const needle = ring * 0.42;
+  return (
+    <View style={{ width: size, height: size, backgroundColor: colors.primary, borderRadius: size * 0.24, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Hood Inspector logo">
+      <View style={{ width: ring, height: ring, borderRadius: ring / 2, borderWidth: Math.max(2, size * 0.07), borderColor: colors.ivory, borderBottomColor: 'transparent', transform: [{ rotate: '0deg' }] }} />
+      <View style={{ position: 'absolute', width: Math.max(2, size * 0.06), height: needle, backgroundColor: colors.ivory, borderRadius: size, top: size / 2 - needle, left: size / 2 - Math.max(2, size * 0.06) / 2, transform: [{ translateY: needle / 2 }, { rotate: '40deg' }, { translateY: -needle / 2 }] }} />
+      <View style={{ position: 'absolute', width: size * 0.14, height: size * 0.14, borderRadius: size, backgroundColor: colors.ivory, top: size / 2 - size * 0.07, left: size / 2 - size * 0.07 }} />
+    </View>
+  );
+}
+
+export function Title({ children, size = 30 }: { children: ReactNode; size?: number }) {
+  return <Text style={{ fontFamily: fonts.serif, fontSize: size, fontWeight: '700', color: colors.primary, letterSpacing: 0.5 }}>{children}</Text>;
+}
+
+export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  return <View style={[s.card, style]}>{children}</View>;
+}
+
+export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  return (
+    <View style={s.sectionRow}>
+      <Text style={s.sectionTitle}>{children}</Text>
+      {right}
+    </View>
+  );
+}
+
+export function Body({ children, muted, style }: { children: ReactNode; muted?: boolean; style?: object }) {
+  return <Text style={[{ color: muted ? colors.inkMuted : colors.ink, fontSize: 15, lineHeight: 21 }, style]}>{children}</Text>;
+}
+
+type BtnProps = { title: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger' | 'ghost'; disabled?: boolean; style?: ViewStyle };
+export function Button({ title, onPress, variant = 'primary', disabled, style }: BtnProps) {
+  const bg = { primary: colors.primary, secondary: colors.surface, danger: colors.surface, ghost: 'transparent' }[variant];
+  const fg = { primary: colors.white, secondary: colors.primaryDark, danger: colors.alert, ghost: colors.primaryDark }[variant];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [s.btn, { backgroundColor: bg, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, variant !== 'primary' && variant !== 'ghost' && s.btnOutline, variant === 'danger' && { borderColor: colors.alert }, style]}
+    >
+      <Text style={[s.btnText, { color: fg }]}>{title}</Text>
+    </Pressable>
+  );
+}
+
+export function Field({ label, hint, style, ...props }: TextInputProps & { label: string; hint?: string }) {
+  return (
+    <View style={{ marginBottom: space(3), flex: 1 }}>
+      <Text style={s.label}>{label}</Text>
+      <TextInput placeholderTextColor={colors.inkMuted} style={[s.input, style]} {...props} />
+      {hint ? <Text style={s.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+export function Row({ children }: { children: ReactNode }) {
+  return <View style={{ flexDirection: 'row', gap: space(3) }}>{children}</View>;
+}
+
+export function DateField({ label, value, onChange, hint }: { label: string; value?: string; onChange: (iso: string) => void; hint?: string }) {
+  const [iosOpen, setIosOpen] = useState(false);
+  const current = value ? fromISODate(value) : new Date();
+  const open = () => {
+    if (Platform.OS === 'android') {
+      DateTimePickerAndroid.open({ value: current, mode: 'date', onValueChange: (_e, d) => d && onChange(toISODate(d)) });
+    } else {
+      setIosOpen((o) => !o);
+    }
+  };
+  return (
+    <View style={{ marginBottom: space(3), flex: 1 }}>
+      <Text style={s.label}>{label}</Text>
+      <Pressable accessibilityRole="button" onPress={open} style={s.input}>
+        <Text style={{ color: value ? colors.ink : colors.inkMuted, fontSize: 16 }}>{value ? formatDate(value) : 'Select date'}</Text>
+      </Pressable>
+      {iosOpen && Platform.OS === 'ios' ? (
+        <DateTimePicker value={current} mode="date" display="inline" accentColor={colors.primary} onValueChange={(_e, d) => { if (d) onChange(toISODate(d)); setIosOpen(false); }} />
+      ) : null}
+      {hint ? <Text style={s.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+export function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: { value: T; label: string }[]; value?: T; onChange: (v: T) => void }) {
+  return (
+    <View style={{ marginBottom: space(3) }}>
+      <Text style={s.label}>{label}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)} style={[s.chip, on && s.chipOn]}>
+              <Text style={{ color: on ? colors.white : colors.ink, fontSize: 14 }}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+export function Badge({ text, tone }: { text: string; tone: 'ok' | 'warn' | 'alert' | 'muted' }) {
+  const map = { ok: [colors.okSoft, colors.ok], warn: [colors.warnSoft, colors.warn], alert: [colors.alertSoft, colors.alert], muted: [colors.ivoryDeep, colors.inkMuted] } as const;
+  return (
+    <View style={{ backgroundColor: map[tone][0], borderRadius: 999, paddingHorizontal: space(3), paddingVertical: space(1) }}>
+      <Text style={{ color: map[tone][1], fontWeight: '600', fontSize: 13 }}>{text}</Text>
+    </View>
+  );
+}
+
+export function ProgressBar({ pct }: { pct: number }) {
+  return (
+    <View style={{ height: 10, borderRadius: 5, backgroundColor: colors.ivoryDeep, overflow: 'hidden' }} accessibilityLabel={`${pct} percent complete`}>
+      <View style={{ width: `${pct}%`, height: '100%', backgroundColor: pct >= 100 ? colors.ok : colors.primary }} />
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space(4), marginBottom: space(4) },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space(3) },
+  sectionTitle: { fontFamily: fonts.serif, fontSize: 19, fontWeight: '700', color: colors.ink },
+  btn: { borderRadius: radius.md, paddingVertical: space(3.5), paddingHorizontal: space(4), alignItems: 'center', justifyContent: 'center', minHeight: 48 },
+  btnOutline: { borderWidth: 1.5, borderColor: colors.primary },
+  btnText: { fontSize: 16, fontWeight: '700' },
+  label: { color: colors.inkMuted, fontSize: 13, fontWeight: '600', marginBottom: space(1), textTransform: 'uppercase', letterSpacing: 0.6 },
+  input: { backgroundColor: colors.white, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, paddingHorizontal: space(3), paddingVertical: space(3), fontSize: 16, color: colors.ink, minHeight: 46, justifyContent: 'center' },
+  hint: { color: colors.inkMuted, fontSize: 12, marginTop: space(1) },
+  chip: { borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, paddingHorizontal: space(3.5), paddingVertical: space(2) },
+  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+});

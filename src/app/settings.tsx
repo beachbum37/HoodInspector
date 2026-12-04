@@ -1,0 +1,73 @@
+import * as LocalAuthentication from 'expo-local-authentication';
+import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
+import { Alert, Linking, ScrollView, Switch, View } from 'react-native';
+
+import { Body, Button, Card, SectionTitle, Segmented } from '@/components/ui';
+import { ensurePermission } from '@/lib/reminders';
+import { useStore } from '@/lib/store';
+import { colors, space } from '@/lib/theme';
+
+const HOURS = [8, 9, 12, 18].map((h) => ({ value: String(h), label: h === 12 ? 'Noon' : h < 12 ? `${h} AM` : `${h - 12} PM` }));
+const EVERY = [1, 3, 6].map((m) => ({ value: String(m), label: m === 1 ? 'Monthly' : `Every ${m} months` }));
+
+export default function Settings() {
+  const { settings, updateSettings, wipeEverything, resyncReminders, vehicles } = useStore();
+
+  const toggleLock = async (on: boolean) => {
+    if (on) {
+      if (!(await LocalAuthentication.hasHardwareAsync()) || !(await LocalAuthentication.isEnrolledAsync())) {
+        Alert.alert('Not available', 'Set up Face ID, Touch ID, fingerprint or a device passcode first.');
+        return;
+      }
+    }
+    // Turning the lock on shows the lock screen immediately, which doubles as confirmation.
+    await updateSettings({ biometricLock: on });
+  };
+
+  const checkNotifications = async () => {
+    if (!(await ensurePermission())) {
+      Alert.alert('Notifications are off', 'Turn them on in Settings so we can remind you to log your mileage.', [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => Linking.openSettings() },
+      ]);
+      return;
+    }
+    await resyncReminders();
+    const n = (await Notifications.getAllScheduledNotificationsAsync()).length;
+    Alert.alert('Reminders are on', `${n} upcoming reminder${n === 1 ? '' : 's'} scheduled across ${vehicles.length} vehicle${vehicles.length === 1 ? '' : 's'}.`);
+  };
+
+  const wipe = () =>
+    Alert.alert('Delete all data?', 'This erases every vehicle, reading, photo and reminder from this device. It cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete everything', style: 'destructive', onPress: async () => { await wipeEverything(); router.dismissAll(); } },
+    ]);
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: space(4), paddingBottom: space(12) }}>
+      <Card>
+        <SectionTitle>Reminders</SectionTitle>
+        <Body muted style={{ marginBottom: space(3) }}>We remind you 30 days after your first reading, then on the schedule you pick.</Body>
+        <Segmented label="Remind me" value={String(settings.reminderMonths)} onChange={(m) => updateSettings({ reminderMonths: Number(m) })} options={EVERY} />
+        <Segmented label="Reminder time" value={String(settings.reminderHour)} onChange={(h) => updateSettings({ reminderHour: Number(h) })} options={HOURS} />
+        <Button title="Check reminders" variant="secondary" onPress={checkNotifications} />
+      </Card>
+
+      <Card>
+        <SectionTitle>Security</SectionTitle>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Body style={{ flex: 1 }}>Lock app with Face ID / fingerprint</Body>
+          <Switch value={settings.biometricLock} onValueChange={toggleLock} trackColor={{ true: colors.primary }} />
+        </View>
+      </Card>
+
+      <Card style={{ gap: space(3) }}>
+        <SectionTitle>Your data</SectionTitle>
+        <Body muted>Your vehicles, readings and photos are stored only on this device.</Body>
+        <Button title="Privacy policy" variant="secondary" onPress={() => router.push('/privacy')} />
+        <Button title="Delete all data" variant="danger" onPress={wipe} />
+      </Card>
+    </ScrollView>
+  );
+}

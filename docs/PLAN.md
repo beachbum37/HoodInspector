@@ -2,6 +2,8 @@
 
 Status: draft v0.4 (2026-12-04). Covers product scope, visual design system, information architecture, the AI engine, and a phased build order.
 
+> **On hold (2026-12-04).** Focus has moved to the odometer-scanning app in this repository (see `README.md`). This plan is kept for the code-lookup and maintenance features.
+
 **Scope of this document: the website.** The companion mobile app handles all photo scanning (odometer, receipts, shop estimates, scan printouts). Both share one backend, so anything the app captures shows up on the website.
 
 **Decisions so far**
