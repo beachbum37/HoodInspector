@@ -3,11 +3,11 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
-import { MaintenanceRow } from '@/components/MaintenanceRow';
+import { NextServiceBox } from '@/components/Planner';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Badge, Body, Button, Card, SectionTitle } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
-import { milesPerYear, upcomingMaintenance } from '@/lib/maintenance';
+import { requiredChecklist } from '@/lib/maintenance';
 import { annualEstimate, formatMiles, latestReading, sortedReadings, vehicleName } from '@/lib/mileage';
 import { nextReadingDue } from '@/lib/reminders';
 import { useScheduleLookup } from '@/lib/useScheduleLookup';
@@ -55,8 +55,7 @@ export default function VehicleScreen() {
   const est = annualEstimate(v);
   const readings = sortedReadings(v).reverse();
   const due = nextReadingDue(v, settings.reminderMonths);
-  const upcoming = v.schedule && last ? upcomingMaintenance(v, v.schedule).slice(0, 4) : [];
-  const rate = last ? milesPerYear(v, last.unit) : undefined;
+  const next = last ? requiredChecklist(v).find((u) => u.status !== 'unknown') : undefined;
 
   const confirmDeleteReading = (r: Reading) =>
     Alert.alert('Delete this reading?', `${formatMiles(r.value, r.unit)} on ${formatDate(r.date)}${r.photoUri ? ' and its photo' : ''} will be removed.`, [
@@ -98,20 +97,8 @@ export default function VehicleScreen() {
 
       <Button title="Log mileage" onPress={() => router.push(`/vehicle/${v.id}/reading`)} style={{ marginBottom: space(4) }} />
 
-      <Card>
-        <SectionTitle right={looking ? <ActivityIndicator color={colors.primary} /> : undefined}>Upcoming maintenance</SectionTitle>
-        {!last ? (
-          <Body muted>Log a reading and we’ll show what’s due next.</Body>
-        ) : !v.schedule ? (
-          <Body muted>Looking up the schedule for this vehicle…</Body>
-        ) : (
-          <>
-            {upcoming.map((u, i) => <MaintenanceRow key={u.item.key} u={u} unit={last.unit} last={i === upcoming.length - 1} />)}
-            {rate?.assumed ? <Body muted style={{ fontSize: 12, marginTop: space(2) }}>Timing assumes {formatMiles(rate.perYear, last.unit)} a year until you have two readings 30+ days apart.</Body> : null}
-            <Button title="See full schedule" variant="secondary" onPress={() => router.push(`/vehicle/${v.id}/maintenance`)} style={{ marginTop: space(3) }} />
-          </>
-        )}
-      </Card>
+      {next && last ? <NextServiceBox u={next} unit={last.unit} compact /> : looking ? <ActivityIndicator color={colors.primary} style={{ marginBottom: space(4) }} /> : null}
+      <Button title="Open maintenance planner" variant="secondary" onPress={() => router.push(`/vehicle/${v.id}/planner`)} style={{ marginBottom: space(4) }} />
 
       {readings.length > 0 && (
         <Card>

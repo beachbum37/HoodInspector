@@ -1,6 +1,6 @@
 # Hood Inspector
 
-Photograph your odometer and keep a dated mileage record for each vehicle. Typing the mileage works too. The app looks up each vehicle's maintenance schedule with AI and predicts when each service comes due from how much you drive. After two readings at least 30 days apart, it estimates your yearly miles; until then it assumes 10,000 miles a year.
+A maintenance planner for the services your vehicle **requires** (not the suggested extras). The home screen shows each vehicle's next required service in a box, with the rest of the checklist underneath in the order you'll reach them. Reminders fire when your projected mileage gets close. Mileage comes from odometer photos (typing works too); the schedule comes from an AI lookup by year/make/model. After two readings at least 30 days apart, it estimates your yearly miles; until then it assumes 10,000 miles a year.
 
 Expo SDK 57 · React Native · TypeScript · Expo Router. One codebase for iOS and Android. Layout, type (Georgia headings, system body text) and components are the same as InsureProof's. The palette is Hood Inspector's own: dark background with a signal-lime accent, plus separate status colors for Now (red), Soon (amber) and Later (blue) (`src/lib/theme.ts`).
 
@@ -16,7 +16,11 @@ Expo SDK 57 · React Native · TypeScript · Expo Router. One codebase for iOS a
 | Checks | Warns when a reading is lower than an earlier one, and blocks dates in the future |
 | Yearly estimate | `src/lib/mileage.ts`: first reading to latest reading, scaled to 365 days. Needs two readings at least 30 days apart |
 | Reminders | Local notifications (`expo-notifications`): 30 days after the first reading, then every 1, 3 or 6 months (Settings). No server or push token |
-| Upcoming maintenance | `src/app/api/schedule+api.ts` (server) asks Claude for the manufacturer's normal-driving schedule for the year/make/model, as structured JSON (fixed item keys, mile and month intervals, confidence). The result is saved on the vehicle. `src/lib/maintenance.ts` then works out the due mileage (last service + interval, or the next standard milestone such as every 30,000 mi) and predicts the date from the driving rate. Items are tagged Now / Soon / Later. Tap an item to mark it done. If the lookup fails or the car has no year/make/model, a generic schedule is shown, labeled "Generic" |
+| Maintenance planner (main screen) | `src/app/vehicle/[id]/planner.tsx`. Required services only, soonest first. The next one is boxed (`NextServiceBox`), the rest form a checklist (`ChecklistRow`). Tap a circle to mark a service done; the next one is then counted from today's mileage. Suggested items (inspections, rotations) are hidden behind "Show suggested services". The home screen shows the box plus the next two items for each vehicle, and saving a reading opens the planner |
+| Required vs suggested | `src/app/api/schedule+api.ts` (server) asks Claude for the manufacturer's normal-driving schedule as structured JSON. Each item is marked `required` (replace/change at a set interval: oil, plugs, filters, fluids, belts) or not (inspections, rotations, severe-only, dealer suggestions) |
+| When it's due | `src/lib/maintenance.ts`: due mileage = last service + interval, or the next standard milestone. Date = miles to go ÷ driving rate (10,000 mi/yr until two readings 30+ days apart). Time limits (e.g. brake fluid every 2 years) apply once a service date is known |
+| Service reminders | `src/lib/reminders.ts`: a push reminder for each of the next 3 required services, set for the day the car is projected to be 500 mi short of the due mileage (14 days ahead for date-based limits). Rescheduled every time a reading or service changes the projection. Can be turned off in Settings |
+| Fallback | If the lookup fails or the vehicle has no year/make/model, a generic schedule is shown, labeled "Generic", and retried at most once a day |
 | Share | "Share mileage record" sends a plain-text history to any app (email, messages) |
 | Privacy & security | Data stays on the device; optional Face ID / fingerprint lock; delete a reading, a vehicle, or everything |
 
@@ -62,7 +66,7 @@ npx eas-cli@latest deploy --environment production
 ## Layout
 
 ```
-src/app/            routes: home, add (vehicle), vehicle/[id], vehicle/[id]/reading, vehicle/[id]/maintenance, settings, privacy
+src/app/            routes: home, add (vehicle), vehicle/[id], vehicle/[id]/reading, vehicle/[id]/planner, settings, privacy
 src/app/api/        server routes: schedule+api.ts (AI schedule lookup)
 src/components/     UI kit shared with InsureProof (theme, logo, fields, date picker, badges)
 src/lib/            odometer (number picking), mileage (estimates), maintenance (due dates), scheduleApi, ocr, scan, reminders, storage(.web), store

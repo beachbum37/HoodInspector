@@ -1,42 +1,67 @@
-import { Image } from 'expo-image';
 import { Link, router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ChecklistRow, NextServiceBox } from '@/components/Planner';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Body, Button, Card, Logo, Title } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
-import { roughTime, upcomingMaintenance } from '@/lib/maintenance';
+import { reminderDate, requiredChecklist } from '@/lib/maintenance';
 import { formatMiles, latestReading, vehicleName } from '@/lib/mileage';
 import { useStore } from '@/lib/store';
 import type { Vehicle } from '@/lib/types';
-import { colors, space } from '@/lib/theme';
+import { colors, fonts, space } from '@/lib/theme';
+import { useScheduleLookup } from '@/lib/useScheduleLookup';
 
-function VehicleRow({ v, reminderMonths }: { v: Vehicle; reminderMonths: number }) {
+/** One vehicle's plan: the next required service boxed, then the next two on the checklist. */
+function VehiclePlan({ v }: { v: Vehicle }) {
+  const { settings } = useStore();
+  useScheduleLookup(v.id);
   const last = latestReading(v);
-  const cover = [...v.readings].reverse().find((r) => r.photoUri)?.photoUri;
-  const next = v.schedule && last ? upcomingMaintenance(v, v.schedule)[0] : undefined;
+  const list = last ? requiredChecklist(v) : [];
+  const top = list.find((u) => u.status !== 'unknown') ?? list[0];
+  const then = list.filter((u) => u !== top && u.status !== 'unknown').slice(0, 2);
+  const open = () => router.push(last ? `/vehicle/${v.id}/planner` : `/vehicle/${v.id}/reading`);
+
   return (
-    <Pressable accessibilityRole="button" onPress={() => router.push(`/vehicle/${v.id}`)}>
-      <Card>
-        <View style={{ flexDirection: 'row', gap: space(3) }}>
-          {cover ? <Image source={{ uri: cover }} style={styles.thumb} contentFit="cover" /> : <View style={[styles.thumb, styles.thumbEmpty]}><Logo size={28} /></View>}
-          <View style={{ flex: 1, gap: space(1) }}>
-            <Text style={styles.name}>{vehicleName(v)}</Text>
-            <Body muted>{last ? `${formatMiles(last.value, last.unit)} · ${formatDate(last.date)}` : 'No readings yet'}</Body>
-            {next && next.daysToGo !== undefined ? (
-              <Body muted style={{ fontSize: 13 }}>Next: {next.item.name.toLowerCase()} {next.daysToGo <= 0 ? 'is due' : `in ${roughTime(next.daysToGo)}`}</Body>
-            ) : null}
-            <View style={{ flexDirection: 'row', marginTop: space(1) }}><StatusBadge vehicle={v} reminderMonths={reminderMonths} /></View>
-          </View>
+    <View style={{ marginBottom: space(6) }}>
+      <Pressable accessibilityRole="button" onPress={open} style={styles.vehicleHead}>
+        <View style={{ flex: 1, gap: space(1) }}>
+          <Text style={styles.name}>{vehicleName(v)}</Text>
+          <Body muted style={{ fontSize: 14 }}>{last ? `${formatMiles(last.value, last.unit)} · ${formatDate(last.date)}` : 'No mileage yet'}</Body>
         </View>
-      </Card>
-    </Pressable>
+        <StatusBadge vehicle={v} reminderMonths={settings.reminderMonths} />
+      </Pressable>
+
+      {!last ? (
+        <Card style={{ gap: space(3) }}>
+          <Body>Snap your odometer to build this vehicle’s maintenance plan.</Body>
+          <Button title="Log mileage" onPress={open} />
+        </Card>
+      ) : !top ? (
+        <Card style={{ alignItems: 'center', paddingVertical: space(6) }}><ActivityIndicator color={colors.primary} /></Card>
+      ) : (
+        <>
+          <Pressable accessibilityRole="button" onPress={open}>
+            <NextServiceBox u={top} unit={last.unit} remindOn={settings.maintenanceReminders ? reminderDate(v, top) : undefined} compact />
+          </Pressable>
+          {then.length > 0 && (
+            <Card style={{ paddingVertical: space(1) }}>
+              {then.map((u, i) => <ChecklistRow key={u.item.key} u={u} unit={last.unit} onDone={open} last={i === then.length - 1} />)}
+            </Card>
+          )}
+          <View style={{ flexDirection: 'row', gap: space(3) }}>
+            <Button title="Open planner" onPress={open} style={{ flex: 1 }} />
+            <Button title="Log mileage" variant="secondary" onPress={() => router.push(`/vehicle/${v.id}/reading`)} style={{ flex: 1 }} />
+          </View>
+        </>
+      )}
+    </View>
   );
 }
 
 export default function Home() {
-  const { vehicles, settings } = useStore();
+  const { vehicles } = useStore();
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -52,19 +77,19 @@ export default function Home() {
             </Pressable>
           </Link>
         </View>
-        <Body muted style={{ marginBottom: space(5) }}>A dated record of your mileage, one odometer photo at a time.</Body>
+        <Body muted style={{ marginBottom: space(5) }}>Only the maintenance your car requires, timed to how much you drive.</Body>
 
         {vehicles.length === 0 ? (
           <Card style={{ alignItems: 'center', paddingVertical: space(8), gap: space(3) }}>
             <Logo size={64} />
-            <Text style={styles.name}>No vehicles yet</Text>
-            <Body muted style={{ textAlign: 'center' }}>Add your car, then snap the odometer. We read the mileage, date it, and remind you when it’s time for the next one.</Body>
+            <Text style={styles.name}>Your maintenance plan starts here</Text>
+            <Body muted style={{ textAlign: 'center' }}>Add your vehicle and snap the odometer. We list the required services coming up, in order, and remind you before each one is due.</Body>
           </Card>
         ) : (
-          vehicles.map((v) => <VehicleRow key={v.id} v={v} reminderMonths={settings.reminderMonths} />)
+          vehicles.map((v) => <VehiclePlan key={v.id} v={v} />)
         )}
 
-        <Button title="+ Add a vehicle" onPress={() => router.push('/add')} />
+        <Button title="+ Add a vehicle" variant={vehicles.length ? 'secondary' : 'primary'} onPress={() => router.push('/add')} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -72,7 +97,6 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space(2) },
-  thumb: { width: 92, height: 58, borderRadius: 8, backgroundColor: colors.bgDeep },
-  thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
-  name: { fontSize: 18, fontWeight: '700', color: colors.ink },
+  vehicleHead: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginBottom: space(3) },
+  name: { fontFamily: fonts.serif, fontSize: 20, fontWeight: '700', color: colors.ink },
 });

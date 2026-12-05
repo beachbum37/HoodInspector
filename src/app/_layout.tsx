@@ -70,8 +70,8 @@ function AppStack() {
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="add" options={{ title: 'Add a vehicle', presentation: 'modal' }} />
-      <Stack.Screen name="vehicle/[id]/index" options={{ title: 'Vehicle' }} />
-      <Stack.Screen name="vehicle/[id]/maintenance" options={{ title: 'Maintenance' }} />
+      <Stack.Screen name="vehicle/[id]/index" options={{ title: 'Mileage history' }} />
+      <Stack.Screen name="vehicle/[id]/planner" options={{ title: 'Maintenance planner' }} />
       <Stack.Screen name="vehicle/[id]/reading" options={{ title: 'Log mileage', presentation: 'modal' }} />
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
       <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />

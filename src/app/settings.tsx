@@ -48,8 +48,13 @@ export default function Settings() {
     <ScrollView contentContainerStyle={{ padding: space(4), paddingBottom: space(12) }}>
       <Card>
         <SectionTitle>Reminders</SectionTitle>
-        <Body muted style={{ marginBottom: space(3) }}>We remind you 30 days after your first reading, then on the schedule you pick.</Body>
-        <Segmented label="Remind me" value={String(settings.reminderMonths)} onChange={(m) => updateSettings({ reminderMonths: Number(m) })} options={EVERY} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space(1) }}>
+          <Body style={{ flex: 1 }}>Remind me before required services</Body>
+          <Switch value={settings.maintenanceReminders} onValueChange={(maintenanceReminders) => updateSettings({ maintenanceReminders })} trackColor={{ true: colors.primary }} thumbColor={colors.ink} />
+        </View>
+        <Body muted style={{ marginBottom: space(4), fontSize: 13 }}>Timed for when your car is projected to be about 500 miles away, based on how much you drive.</Body>
+        <Body muted style={{ marginBottom: space(3) }}>Mileage reminders: 30 days after your first reading, then on the schedule you pick.</Body>
+        <Segmented label="Ask for mileage" value={String(settings.reminderMonths)} onChange={(m) => updateSettings({ reminderMonths: Number(m) })} options={EVERY} />
         <Segmented label="Reminder time" value={String(settings.reminderHour)} onChange={(h) => updateSettings({ reminderHour: Number(h) })} options={HOURS} />
         <Button title="Check reminders" variant="secondary" onPress={checkNotifications} />
       </Card>

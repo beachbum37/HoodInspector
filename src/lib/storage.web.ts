@@ -5,7 +5,7 @@ import type { Vehicle } from './types';
 import type { Settings } from './storage';
 
 export type { Settings } from './storage';
-export const DEFAULT_SETTINGS: Settings = { biometricLock: false, reminderHour: 9, reminderMonths: 3 };
+export const DEFAULT_SETTINGS: Settings = { biometricLock: false, reminderHour: 9, reminderMonths: 3, maintenanceReminders: true };
 
 const KEY = 'hoodinspector';
 const read = <T,>(k: string, fallback: T): T => {

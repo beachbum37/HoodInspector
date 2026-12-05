@@ -44,3 +44,18 @@ test('uses last service when known, and the time limit if it comes first', () =>
   assert.equal(oil.dueDate, '2025-12-01'); // 6 months after the last change: overdue by date
   assert.equal(oil.status, 'now');
 });
+
+test('checklist keeps required services only, and reminders land ~500 mi before due', async () => {
+  const { requiredChecklist, reminderDate } = await import('../maintenance.ts');
+  const v = car([['2026-01-01', 28000]]);
+  v.schedule = { ...genericSchedule('x'), items: [
+    { key: 'spark_plugs', name: 'Spark plugs', intervalMiles: 30000, intervalMonths: null, required: true },
+    { key: 'tire_rotation', name: 'Tire rotation', intervalMiles: 5000, intervalMonths: null, required: false },
+  ] };
+  const list = requiredChecklist(v, '2026-01-01');
+  assert.deepEqual(list.map((u) => u.item.key), ['spark_plugs']);
+  assert.equal(list[0].dueAtMiles, 30000);
+  assert.equal(list[0].daysToGo, 73); // 2,000 mi at 10,000 mi/yr
+  // 500 mi at 10,000 mi/yr = 18 days earlier.
+  assert.equal(reminderDate(v, list[0], '2026-01-01'), '2026-02-25');
+});

@@ -9,9 +9,10 @@ export type Settings = {
   biometricLock: boolean;
   reminderHour: number; // local hour reminders fire
   reminderMonths: number; // ask for a new reading this long after the last one
+  maintenanceReminders: boolean; // remind before each required service's projected date
 };
 
-export const DEFAULT_SETTINGS: Settings = { biometricLock: false, reminderHour: 9, reminderMonths: 3 };
+export const DEFAULT_SETTINGS: Settings = { biometricLock: false, reminderHour: 9, reminderMonths: 3, maintenanceReminders: true };
 
 const root = new Directory(Paths.document, 'hoodinspector');
 const photosDir = new Directory(root, 'photos');

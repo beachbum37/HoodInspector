@@ -8,6 +8,9 @@ import { annualEstimate, latestReading, toUnit, todayISO } from './mileage.ts';
 import type { ISODate, Schedule, ScheduleItem, Unit, Vehicle } from './types.ts';
 
 export const DEFAULT_MILES_PER_YEAR = 10_000;
+export const SCHEDULE_VERSION = 2; // 2: items carry `required`
+/** Remind this far ahead of a projected due mileage (converted to days at the driving rate). */
+export const REMIND_MILES_BEFORE = 500;
 
 export type DueStatus = 'now' | 'soon' | 'later' | 'unknown';
 
@@ -23,18 +26,18 @@ export type Upcoming = {
 
 /** A generic schedule for when the lookup is unavailable. Clearly labeled as generic in the UI. */
 export const GENERIC_ITEMS: ScheduleItem[] = [
-  { key: 'oil_change', name: 'Oil and filter change', intervalMiles: 5_000, intervalMonths: 6 },
-  { key: 'tire_rotation', name: 'Tire rotation', intervalMiles: 7_500, intervalMonths: null },
-  { key: 'engine_air_filter', name: 'Engine air filter', intervalMiles: 30_000, intervalMonths: null },
-  { key: 'cabin_air_filter', name: 'Cabin air filter', intervalMiles: 15_000, intervalMonths: 12 },
-  { key: 'brake_fluid', name: 'Brake fluid', intervalMiles: null, intervalMonths: 36 },
-  { key: 'coolant', name: 'Engine coolant', intervalMiles: 100_000, intervalMonths: 60 },
-  { key: 'spark_plugs', name: 'Spark plugs', intervalMiles: 100_000, intervalMonths: null },
-  { key: 'transmission_fluid', name: 'Transmission fluid', intervalMiles: 60_000, intervalMonths: null },
+  { key: 'oil_change', name: 'Oil and filter change', intervalMiles: 5_000, intervalMonths: 6, required: true },
+  { key: 'tire_rotation', name: 'Tire rotation', intervalMiles: 7_500, intervalMonths: null, required: false },
+  { key: 'engine_air_filter', name: 'Engine air filter', intervalMiles: 30_000, intervalMonths: null, required: true },
+  { key: 'cabin_air_filter', name: 'Cabin air filter', intervalMiles: 15_000, intervalMonths: 12, required: false },
+  { key: 'brake_fluid', name: 'Brake fluid', intervalMiles: null, intervalMonths: 36, required: true },
+  { key: 'coolant', name: 'Engine coolant', intervalMiles: 100_000, intervalMonths: 60, required: true },
+  { key: 'spark_plugs', name: 'Spark plugs', intervalMiles: 100_000, intervalMonths: null, required: true },
+  { key: 'transmission_fluid', name: 'Transmission fluid', intervalMiles: 60_000, intervalMonths: null, required: true },
 ];
 
 export function genericSchedule(forVehicle: string): Schedule {
-  return { items: GENERIC_ITEMS, source: 'generic', forVehicle, fetchedAt: new Date().toISOString() };
+  return { version: SCHEDULE_VERSION, items: GENERIC_ITEMS, source: 'generic', forVehicle, fetchedAt: new Date().toISOString() };
 }
 
 /** Miles (in the vehicle's unit) driven per year, and whether that's the 10,000 mi assumption. */
@@ -100,6 +103,29 @@ export function upcomingMaintenance(v: Vehicle, schedule: Schedule, today = toda
 
   // Soonest first; items we can't date (time-only, never marked done) go last.
   return list.sort((a, b) => (a.daysToGo ?? Infinity) - (b.daysToGo ?? Infinity));
+}
+
+export const isRequired = (u: Upcoming) => u.item.required !== false;
+
+/** Required services only, soonest first: the planner's checklist. */
+export function requiredChecklist(v: Vehicle, today = todayISO()): Upcoming[] {
+  return v.schedule ? upcomingMaintenance(v, v.schedule, today).filter(isRequired) : [];
+}
+
+/**
+ * When to remind: the day the car is projected to be REMIND_MILES_BEFORE short of the due
+ * mileage (or 14 days before a date-based limit), never earlier than tomorrow.
+ * Undefined when it's already due or can't be dated.
+ */
+export function reminderDate(v: Vehicle, u: Upcoming, today = todayISO()): ISODate | undefined {
+  if (u.daysToGo === undefined || u.daysToGo <= 0) return undefined;
+  const unit = latestReading(v)?.unit ?? 'mi';
+  const { perYear } = milesPerYear(v, unit);
+  const leadDays = u.milesToGo !== undefined && u.basis !== 'time'
+    ? Math.round((toUnit(REMIND_MILES_BEFORE, 'mi', unit) / perYear) * 365)
+    : 14;
+  const inDays = Math.max(1, u.daysToGo - leadDays);
+  return toISODate(new Date(fromISODate(today).getTime() + inDays * 86_400_000));
 }
 
 /** "about 3 weeks", "about 5 months", "about 2 years". */

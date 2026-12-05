@@ -2,7 +2,7 @@
 // Relative URLs reach the dev server in development and the `origin` set in app.json in
 // production. Falls back to a clearly labeled generic schedule when the lookup fails.
 
-import { genericSchedule, vehicleKey } from './maintenance';
+import { genericSchedule, SCHEDULE_VERSION, vehicleKey } from './maintenance';
 import type { Schedule, Vehicle } from './types';
 
 const URL = process.env.EXPO_PUBLIC_SCHEDULE_API_URL || '/api/schedule';
@@ -27,14 +27,16 @@ export async function lookupSchedule(v: Vehicle): Promise<LookupResult> {
     const json = await res.json();
     if (!Array.isArray(json.items) || !json.items.length) return { schedule: genericSchedule(key), failed: 'unavailable' };
     return {
-      schedule: { items: json.items, source: 'ai', forVehicle: key, confidence: json.confidence, notes: json.notes, model: json.model, fetchedAt: new Date().toISOString() },
+      schedule: { version: SCHEDULE_VERSION, items: json.items, source: 'ai', forVehicle: key, confidence: json.confidence, notes: json.notes, model: json.model, fetchedAt: new Date().toISOString() },
     };
   } catch {
     return { schedule: genericSchedule(key), failed: 'offline' };
   }
 }
 
-/** True when the stored schedule is missing, for a different vehicle, or a generic stand-in worth retrying. */
+/** True when the stored schedule is missing, outdated, for a different vehicle, or a day-old generic stand-in. */
 export function needsLookup(v: Vehicle): boolean {
-  return !v.schedule || v.schedule.forVehicle !== vehicleKey(v) || v.schedule.source === 'generic';
+  if (!v.schedule || v.schedule.forVehicle !== vehicleKey(v) || (v.schedule.version ?? 1) < SCHEDULE_VERSION) return true;
+  // Retry a generic stand-in at most once a day: each lookup is a paid call.
+  return v.schedule.source === 'generic' && Date.now() - Date.parse(v.schedule.fetchedAt) > 86_400_000;
 }

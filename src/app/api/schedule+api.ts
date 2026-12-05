@@ -23,12 +23,13 @@ const SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['key', 'name', 'interval_miles', 'interval_months', 'note'],
+        required: ['key', 'name', 'interval_miles', 'interval_months', 'required', 'note'],
         properties: {
           key: { type: 'string', enum: ITEM_KEYS },
           name: { type: 'string' },
           interval_miles: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
           interval_months: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
+          required: { type: 'boolean', description: 'true for a manufacturer-required replacement/change; false for inspections, rotations and other suggested items' },
           note: { type: 'string' },
         },
       },
@@ -41,13 +42,14 @@ const SCHEMA = {
 const SYSTEM = `You provide manufacturer-recommended maintenance schedules for passenger vehicles sold in the United States.
 Give the schedule for NORMAL driving conditions, as printed in the owner's manual or the manufacturer's maintenance guide (for cars with an oil-life monitor, give the typical interval it produces and say so in the note).
 Rules:
+- Mark each item "required" or not. Required means the manufacturer's maintenance schedule calls for replacing or changing it at a set interval (oil and filter, spark plugs, filters, fluids, belts, and model-specific items such as diesel fuel filters or DEF/AdBlue filters). Not required: inspections ("inspect", "check"), tire rotations, top-offs, items only for severe/special conditions, and dealer recommendations. Owners rely on this to tell required work from upsells, so be strict.
 - Only include recurring service items with a stated interval. Use the item keys provided; use "other" only for a manufacturer-specific item, and name it clearly.
 - interval_miles and interval_months are the manufacturer's intervals. Use null when the manufacturer gives no interval of that kind.
 - Do not invent intervals. If you are not sure of this specific vehicle, give the schedule you are confident applies to its model line and engine, lower the confidence, and explain in notes.
 - If the year/make/model is not a real vehicle, set recognized to false and return no items.
 - Keep each note under 15 words. Keep notes (overall) under 40 words; mention that owners should confirm against their owner's manual.`;
 
-type Item = { key: string; name: string; interval_miles: number | null; interval_months: number | null; note: string };
+type Item = { key: string; name: string; interval_miles: number | null; interval_months: number | null; required: boolean; note: string };
 type Result = { recognized: boolean; items: Item[]; confidence: 'high' | 'medium' | 'low'; notes: string };
 
 const clean = (s: unknown, max: number) => (typeof s === 'string' ? s.trim().slice(0, max) : '');
@@ -56,7 +58,7 @@ const okInterval = (n: unknown, max: number) => n === null || (Number.isInteger(
 function valid(r: Result): boolean {
   return typeof r.recognized === 'boolean' && Array.isArray(r.items) && r.items.length <= 30 &&
     r.items.every((i) => ITEM_KEYS.includes(i.key as (typeof ITEM_KEYS)[number]) && typeof i.name === 'string' &&
-      okInterval(i.interval_miles, 300_000) && okInterval(i.interval_months, 240) && (i.interval_miles !== null || i.interval_months !== null));
+      okInterval(i.interval_miles, 300_000) && okInterval(i.interval_months, 240) && typeof i.required === 'boolean' && (i.interval_miles !== null || i.interval_months !== null));
 }
 
 export async function POST(request: Request) {
@@ -93,7 +95,7 @@ export async function POST(request: Request) {
     if (!valid(result)) return Response.json({ error: 'invalid_answer' }, { status: 502 });
     if (!result.recognized) return Response.json({ error: 'unknown_vehicle' }, { status: 404 });
     return Response.json({
-      items: result.items.map((i) => ({ key: i.key, name: clean(i.name, 60), intervalMiles: i.interval_miles, intervalMonths: i.interval_months, note: clean(i.note, 120) || undefined })),
+      items: result.items.map((i) => ({ key: i.key, name: clean(i.name, 60), intervalMiles: i.interval_miles, intervalMonths: i.interval_months, required: i.required, note: clean(i.note, 120) || undefined })),
       confidence: result.confidence,
       notes: clean(result.notes, 300),
       model: response.model,

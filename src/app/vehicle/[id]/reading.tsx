@@ -10,15 +10,15 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { Badge, Body, Button, Card, DateField, Field, Logo, SectionTitle, Segmented } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
-import { annualEstimate, conflictsWith, formatMiles, latestReading, todayISO, vehicleName } from '@/lib/mileage';
+import { conflictsWith, formatMiles, latestReading, todayISO, vehicleName } from '@/lib/mileage';
 import { ensurePermission } from '@/lib/reminders';
 import { captureOdometer, type OdometerScan } from '@/lib/scan';
 import { deleteFile } from '@/lib/storage';
 import { newId, useStore } from '@/lib/store';
-import { colors, fonts, radius, space } from '@/lib/theme';
+import { colors, radius, space } from '@/lib/theme';
 import type { Reading, Unit } from '@/lib/types';
 
-type Step = 'intro' | 'reading' | 'retake' | 'confirm' | 'added';
+type Step = 'intro' | 'reading' | 'retake' | 'confirm';
 
 const UNITS: { value: Unit; label: string }[] = [{ value: 'mi', label: 'Miles' }, { value: 'km', label: 'Kilometers' }];
 
@@ -33,7 +33,6 @@ export default function LogReading() {
   const [value, setValue] = useState('');
   const [unit, setUnit] = useState<Unit>(last?.unit ?? 'mi');
   const [date, setDate] = useState(todayISO());
-  const [saved, setSaved] = useState<Reading | null>(null);
   const [showText, setShowText] = useState(false);
   const askedNotifications = useRef(false);
 
@@ -91,16 +90,13 @@ export default function LogReading() {
     };
     await addReading(vehicle.id, r);
     setScan(null); // now owned by the saved reading
-    setSaved(r);
-    setStep('added');
     if (!askedNotifications.current) {
       askedNotifications.current = true;
-      await ensurePermission(); // asked in context: we now have a reading to follow up on
+      await ensurePermission(); // asked in context: we now have services to remind about
     }
+    // The planner is the point of the app: show it as soon as the mileage is in.
+    router.replace({ pathname: '/vehicle/[id]/planner', params: { id: vehicle.id, saved: '1' } });
   };
-
-  const updated = getVehicle(vehicle.id) ?? vehicle;
-  const est = annualEstimate(updated);
 
   return (
     <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3) }}>
@@ -195,26 +191,6 @@ export default function LogReading() {
         </>
       )}
 
-      {step === 'added' && saved && (
-        <>
-          <Card style={{ gap: space(2), backgroundColor: colors.okSoft }}>
-            <Text style={{ fontSize: 34, color: colors.ok }}>✓</Text>
-            <SectionTitle>Reading saved</SectionTitle>
-            <Text style={styles.bigNumber}>{formatMiles(saved.value, saved.unit)}</Text>
-            <Body muted>{formatDate(saved.date)} · {saved.source === 'photo' ? 'from photo' : 'typed'}</Body>
-          </Card>
-          <Card style={{ gap: space(1), backgroundColor: colors.accentBox, borderColor: colors.primarySoft }}>
-            {'perYear' in est ? (
-              <Body>You drive about <Text style={{ fontWeight: '700' }}>{formatMiles(est.perYear, est.unit)}</Text> a year, based on {est.days} days of readings.</Body>
-            ) : est.needs === 'second' ? (
-              <Body>We’ll remind you to take a second reading in about a month. Two readings let us estimate how much you drive each year.</Body>
-            ) : (
-              <Body>Readings need to be at least 30 days apart to estimate yearly miles. {est.daysToGo} more day{est.daysToGo === 1 ? '' : 's'} to go.</Body>
-            )}
-          </Card>
-          <Button title="Done" onPress={() => router.replace(`/vehicle/${vehicle.id}`)} />
-        </>
-      )}
     </ScrollView>
   );
 }
@@ -224,5 +200,4 @@ const styles = StyleSheet.create({
   chip: { borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: space(3.5), paddingVertical: space(2) },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   bigInput: { fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'], borderRadius: radius.sm },
-  bigNumber: { fontFamily: fonts.serif, fontSize: 34, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
 });

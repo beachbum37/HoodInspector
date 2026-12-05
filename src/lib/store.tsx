@@ -81,7 +81,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const s = { ...settings, ...patch };
         setSettings(s);
         saveSettings(s);
-        if (patch.reminderHour !== undefined || patch.reminderMonths !== undefined) await syncReminders(vehicles, s).catch(() => {});
+        if (patch.reminderHour !== undefined || patch.reminderMonths !== undefined || patch.maintenanceReminders !== undefined) await syncReminders(vehicles, s).catch(() => {});
       },
       wipeEverything: async () => {
         deleteAllData();

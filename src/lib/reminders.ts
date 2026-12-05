@@ -4,14 +4,18 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import { addDays, addMonths, daysUntil, fromISODate } from './dates';
-import { latestReading, MIN_DAYS_FOR_ESTIMATE, sortedReadings, vehicleName } from './mileage';
+import { addDays, addMonths, daysUntil, formatDate, fromISODate } from './dates';
+import { reminderDate, requiredChecklist } from './maintenance';
+import { formatMiles, latestReading, MIN_DAYS_FOR_ESTIMATE, sortedReadings, vehicleName } from './mileage';
 import type { Settings } from './storage';
 import type { Vehicle } from './types';
 
 const CHANNEL = 'mileage';
 
-export type ReminderData = { vehicleId: string };
+export type ReminderData = { vehicleId: string; kind?: 'reading' | 'maintenance' };
+
+/** How many upcoming required services per vehicle get a scheduled reminder (iOS caps pending notifications at 64). */
+const MAINTENANCE_REMINDERS_PER_VEHICLE = 3;
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -63,7 +67,7 @@ export async function syncReminders(vehicles: Vehicle[], settings: Settings) {
         body: second
           ? `Snap the odometer of your ${vehicleName(v)}. Two readings let us estimate your yearly miles.`
           : `Snap the odometer of your ${vehicleName(v)} to keep your mileage record current.`,
-        data: { vehicleId: v.id } satisfies ReminderData,
+        data: { vehicleId: v.id, kind: 'reading' } satisfies ReminderData,
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -71,6 +75,31 @@ export async function syncReminders(vehicles: Vehicle[], settings: Settings) {
         ...(Platform.OS === 'android' ? { channelId: CHANNEL } : {}),
       },
     });
+  }
+
+  if (!settings.maintenanceReminders) return;
+  for (const v of vehicles) {
+    const unit = latestReading(v)?.unit ?? 'mi';
+    const upcoming = requiredChecklist(v).filter((u) => reminderDate(v, u)).slice(0, MAINTENANCE_REMINDERS_PER_VEHICLE);
+    for (const u of upcoming) {
+      const at = fromISODate(reminderDate(v, u)!, settings.reminderHour);
+      if (at.getTime() <= now) continue;
+      const when = u.dueAtMiles !== undefined && u.basis !== 'time'
+        ? `is projected to reach ${formatMiles(u.dueAtMiles, unit)} around ${formatDate(u.dueDate)}`
+        : `is due for this around ${formatDate(u.dueDate)}`;
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: `${u.item.name} coming due`,
+          body: `Your ${vehicleName(v)} ${when}. This is a required service. Snap the odometer to update the estimate.`,
+          data: { vehicleId: v.id, kind: 'maintenance' } satisfies ReminderData,
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: at,
+          ...(Platform.OS === 'android' ? { channelId: CHANNEL } : {}),
+        },
+      });
+    }
   }
 }
 

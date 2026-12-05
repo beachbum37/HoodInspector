@@ -35,10 +35,13 @@ export type ScheduleItem = {
   name: string;
   intervalMiles: number | null;
   intervalMonths: number | null;
+  /** Manufacturer-required service (replace/change at a set interval), vs a suggested check. */
+  required?: boolean;
   note?: string;
 };
 
 export type Schedule = {
+  version?: number; // bump SCHEDULE_VERSION to refetch older lookups
   items: ScheduleItem[];
   source: 'ai' | 'generic';
   forVehicle: string; // "2019 Honda Civic": refetch when this changes
