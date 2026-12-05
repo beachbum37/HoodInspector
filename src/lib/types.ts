@@ -22,6 +22,9 @@ export type Vehicle = {
   year: string;
   make: string;
   model: string;
+  engine?: string; // e.g. "Gas 2.0L 4-cyl" or "Diesel"; typed, from the VIN, or from answering a question
+  /** Answers to questions the schedule lookup asked, e.g. "Gas or diesel engine? Gas". */
+  details?: string[];
   readings: Reading[];
   schedule?: Schedule; // maintenance schedule looked up for this year/make/model
   serviced?: Record<string, ServiceDone>; // last time each schedule item was done, by item key
@@ -44,7 +47,10 @@ export type Schedule = {
   version?: number; // bump SCHEDULE_VERSION to refetch older lookups
   items: ScheduleItem[];
   source: 'ai' | 'generic';
-  forVehicle: string; // "2019 Honda Civic": refetch when this changes
+  forVehicle: string; // "2019 Honda Civic", for display
+  forKey?: string; // vehicle + engine + answers it was looked up with: refetch when this changes
+  /** The lookup needs one more fact to be exact (e.g. gas or diesel). Items meanwhile fit the most common version. */
+  clarify?: { question: string; options: string[] };
   confidence?: 'high' | 'medium' | 'low';
   notes?: string;
   model?: string;

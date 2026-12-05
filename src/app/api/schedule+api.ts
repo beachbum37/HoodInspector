@@ -15,7 +15,7 @@ const ITEM_KEYS = [
 const SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['recognized', 'items', 'confidence', 'notes'],
+  required: ['recognized', 'items', 'clarify', 'confidence', 'notes'],
   properties: {
     recognized: { type: 'boolean', description: 'false if this year/make/model is not a real vehicle you know' },
     items: {
@@ -34,6 +34,18 @@ const SCHEMA = {
         },
       },
     },
+    clarify: {
+      description: 'One question for the owner when required services differ between versions of this vehicle and the details given do not settle it; otherwise null',
+      anyOf: [
+        { type: 'null' },
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['question', 'options'],
+          properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' } } },
+        },
+      ],
+    },
     confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
     notes: { type: 'string' },
   },
@@ -46,16 +58,19 @@ Rules:
 - Only include recurring service items with a stated interval. Use the item keys provided; use "other" only for a manufacturer-specific item, and name it clearly.
 - interval_miles and interval_months are the manufacturer's intervals. Use null when the manufacturer gives no interval of that kind.
 - Do not invent intervals. If you are not sure of this specific vehicle, give the schedule you are confident applies to its model line and engine, lower the confidence, and explain in notes.
+- Use the engine and owner's answers if given. If the REQUIRED services differ between versions of this vehicle (gas vs diesel, engine size, hybrid, 2WD vs 4WD/AWD, manual vs automatic) and the details given don't settle it, set clarify to ONE short plain-English question with 2-4 short answer options (e.g. "Gas or diesel engine?" with ["Gas", "Diesel"]), and return the items for the most common version. Otherwise clarify is null. Never ask about something already answered.
 - If the year/make/model is not a real vehicle, set recognized to false and return no items.
 - Keep each note under 15 words. Keep notes (overall) under 40 words; mention that owners should confirm against their owner's manual.`;
 
 type Item = { key: string; name: string; interval_miles: number | null; interval_months: number | null; required: boolean; note: string };
-type Result = { recognized: boolean; items: Item[]; confidence: 'high' | 'medium' | 'low'; notes: string };
+type Result = { recognized: boolean; items: Item[]; clarify: { question: string; options: string[] } | null; confidence: 'high' | 'medium' | 'low'; notes: string };
 
 const clean = (s: unknown, max: number) => (typeof s === 'string' ? s.trim().slice(0, max) : '');
 const okInterval = (n: unknown, max: number) => n === null || (Number.isInteger(n) && (n as number) > 0 && (n as number) <= max);
 
 function valid(r: Result): boolean {
+  const c = r.clarify;
+  if (c !== null && (typeof c?.question !== 'string' || !Array.isArray(c.options) || c.options.length < 2 || c.options.length > 4 || !c.options.every((o) => typeof o === 'string'))) return false;
   return typeof r.recognized === 'boolean' && Array.isArray(r.items) && r.items.length <= 30 &&
     r.items.every((i) => ITEM_KEYS.includes(i.key as (typeof ITEM_KEYS)[number]) && typeof i.name === 'string' &&
       okInterval(i.interval_miles, 300_000) && okInterval(i.interval_months, 240) && typeof i.required === 'boolean' && (i.interval_miles !== null || i.interval_months !== null));
@@ -71,6 +86,8 @@ export async function POST(request: Request) {
   const year = clean(body.year, 4);
   const make = clean(body.make, 40);
   const model = clean(body.model, 60);
+  const engine = clean(body.engine, 60);
+  const details = (Array.isArray(body.details) ? body.details : []).slice(0, 5).map((d) => clean(d, 120)).filter(Boolean);
   if (!/^(19[89]\d|20\d\d)$/.test(year) || !make || !model) {
     return Response.json({ error: 'need_year_make_model' }, { status: 400 });
   }
@@ -85,7 +102,10 @@ export async function POST(request: Request) {
       fallbacks: 'default', // if the main model declines, the API retries on a fallback model
       output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
       system: SYSTEM,
-      messages: [{ role: 'user', content: `Vehicle: ${year} ${make} ${model}` }],
+      messages: [{
+        role: 'user',
+        content: [`Vehicle: ${year} ${make} ${model}`, engine && `Engine: ${engine}`, ...details.map((d) => `Owner answered: ${d}`)].filter(Boolean).join('\n'),
+      }],
     });
     if (response.stop_reason === 'refusal' || response.stop_reason === 'max_tokens') {
       return Response.json({ error: 'no_answer' }, { status: 502 });
@@ -96,6 +116,7 @@ export async function POST(request: Request) {
     if (!result.recognized) return Response.json({ error: 'unknown_vehicle' }, { status: 404 });
     return Response.json({
       items: result.items.map((i) => ({ key: i.key, name: clean(i.name, 60), intervalMiles: i.interval_miles, intervalMonths: i.interval_months, required: i.required, note: clean(i.note, 120) || undefined })),
+      clarify: result.clarify ? { question: clean(result.clarify.question, 120), options: result.clarify.options.map((o) => clean(o, 40)).filter(Boolean) } : null,
       confidence: result.confidence,
       notes: clean(result.notes, 300),
       model: response.model,

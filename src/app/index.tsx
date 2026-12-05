@@ -2,6 +2,7 @@ import { Link, router } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ClarifyCard } from '@/components/ClarifyCard';
 import { ChecklistRow, NextServiceBox } from '@/components/Planner';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Body, Button, Card, Logo, Title } from '@/components/ui';
@@ -16,7 +17,7 @@ import { useScheduleLookup } from '@/lib/useScheduleLookup';
 /** One vehicle's plan: the next required service boxed, then the next two on the checklist. */
 function VehiclePlan({ v }: { v: Vehicle }) {
   const { settings } = useStore();
-  useScheduleLookup(v.id);
+  const { looking } = useScheduleLookup(v.id);
   const last = latestReading(v);
   const list = last ? requiredChecklist(v) : [];
   const top = list.find((u) => u.status !== 'unknown') ?? list[0];
@@ -42,6 +43,7 @@ function VehiclePlan({ v }: { v: Vehicle }) {
         <Card style={{ alignItems: 'center', paddingVertical: space(6) }}><ActivityIndicator color={colors.primary} /></Card>
       ) : (
         <>
+          <ClarifyCard v={v} looking={looking} />
           <Pressable accessibilityRole="button" onPress={open}>
             <NextServiceBox u={top} unit={last.unit} remindOn={settings.maintenanceReminders ? reminderDate(v, top) : undefined} compact />
           </Pressable>

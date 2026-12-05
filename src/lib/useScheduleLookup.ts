@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { lookupKey } from './maintenance';
 import { lookupSchedule, needsLookup, type LookupResult } from './scheduleApi';
 import { useStore } from './store';
 
 /**
- * Looks up the vehicle's maintenance schedule once per screen visit when it's missing,
- * for a different year/make/model, or only the generic stand-in. A generic result never
- * replaces a looked-up one. `refresh` forces a new lookup.
+ * Looks up the vehicle's maintenance schedule when it's missing, outdated, or the vehicle's
+ * details changed (year/make/model, engine, answered questions). Each set of details is tried
+ * once per screen visit. `refresh` forces it.
  */
 export function useScheduleLookup(vehicleId: string) {
   const { getVehicle, upsertVehicle } = useStore();
   const [looking, setLooking] = useState(false);
   const [failed, setFailed] = useState<LookupResult['failed']>();
-  const tried = useRef(false);
+  const triedKey = useRef<string | undefined>(undefined);
 
   const run = useCallback(async () => {
     const v = getVehicle(vehicleId);
@@ -20,8 +21,10 @@ export function useScheduleLookup(vehicleId: string) {
     setLooking(true);
     const { schedule, failed: why } = await lookupSchedule(v);
     setFailed(why);
-    const fresh = getVehicle(vehicleId);
-    if (fresh && (schedule.source === 'ai' || !fresh.schedule || fresh.schedule.source !== 'ai' || fresh.schedule.forVehicle !== schedule.forVehicle)) {
+    const fresh = getVehicle(vehicleId) ?? v;
+    // A failed lookup (generic result) never replaces a looked-up schedule for the same
+    // year/make/model; it's retried on a later visit instead.
+    if (schedule.source === 'ai' || !fresh.schedule || fresh.schedule.source !== 'ai' || fresh.schedule.forVehicle !== schedule.forVehicle) {
       await upsertVehicle({ ...fresh, schedule });
     }
     setLooking(false);
@@ -29,8 +32,8 @@ export function useScheduleLookup(vehicleId: string) {
 
   const v = getVehicle(vehicleId);
   useEffect(() => {
-    if (!v || tried.current || !needsLookup(v)) return;
-    tried.current = true;
+    if (!v || !needsLookup(v) || triedKey.current === lookupKey(v)) return;
+    triedKey.current = lookupKey(v);
     run();
   }, [v, run]);
 

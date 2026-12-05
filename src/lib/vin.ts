@@ -22,7 +22,7 @@ export function isValidVin(vin: string): boolean {
   return vin[8] === check;
 }
 
-export type DecodedVin = { year: string; make: string; model: string };
+export type DecodedVin = { year: string; make: string; model: string; engine: string };
 
 /**
  * Decodes a VIN with NHTSA's free public vPIC service. Only the VIN is sent.
@@ -36,7 +36,10 @@ export async function decodeVin(vin: string): Promise<DecodedVin | null> {
     const r = json?.Results?.[0];
     if (!r?.Make) return null;
     const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
-    return { year: r.ModelYear ?? '', make: title(r.Make), model: r.Model ?? '' };
+    const liters = r.DisplacementL ? `${Number(r.DisplacementL).toFixed(1)}L` : '';
+    const cyl = r.EngineCylinders ? `${r.EngineCylinders}-cyl` : '';
+    const fuel = r.FuelTypePrimary ? (/diesel/i.test(r.FuelTypePrimary) ? 'Diesel' : /electric/i.test(r.FuelTypePrimary) ? 'Electric' : 'Gas') : '';
+    return { year: r.ModelYear ?? '', make: title(r.Make), model: r.Model ?? '', engine: [fuel, liters, cyl].filter(Boolean).join(' ') };
   } catch {
     return null;
   }

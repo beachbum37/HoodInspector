@@ -5,6 +5,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native';
 
+import { ClarifyCard } from '@/components/ClarifyCard';
 import { ChecklistRow, NextServiceBox } from '@/components/Planner';
 import { Badge, Body, Button, Card, SectionTitle } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
@@ -85,6 +86,7 @@ export default function Planner() {
         </Card>
       ) : (
         <>
+          <ClarifyCard v={v} looking={looking} />
           {top ? (
             <NextServiceBox u={top} unit={last.unit} remindOn={settings.maintenanceReminders ? reminderDate(v, top) : undefined} onDone={() => markDone(top)} />
           ) : (
@@ -107,7 +109,7 @@ export default function Planner() {
             </View>
             <Body muted style={{ fontSize: 13 }}>
               {v.schedule.source === 'ai'
-                ? `Manufacturer-required services for ${v.schedule.forVehicle}, normal driving, looked up with AI${v.schedule.confidence ? ` (${v.schedule.confidence} confidence)` : ''}. Confirm against your owner’s manual.`
+                ? `Manufacturer-required services for ${v.schedule.forVehicle}${v.engine ? ` (${v.engine})` : ''}, normal driving, looked up with AI${v.schedule.confidence ? ` (${v.schedule.confidence} confidence)` : ''}. Confirm against your owner’s manual.`
                 : 'Typical required services for most cars, not specific to yours.'}
             </Body>
             {v.schedule.notes ? <Body muted style={{ fontSize: 13 }}>{v.schedule.notes}</Body> : null}

@@ -28,7 +28,7 @@ export default function AddVehicle() {
     setVinNote(undefined);
     const d = await decodeVin(vin);
     setDecoding(false);
-    if (d) set({ year: d.year, make: d.make, model: d.model, vin });
+    if (d) set({ year: d.year, make: d.make, model: d.model, vin, ...(d.engine ? { engine: d.engine } : {}) });
     else setVinNote('We couldn’t look up this VIN. You can type the details instead.');
   };
 
@@ -49,6 +49,7 @@ export default function AddVehicle() {
           <Field label="Make" placeholder="Honda" value={v.make} onChangeText={(make) => set({ make })} />
         </Row>
         <Field label="Model" placeholder="Civic" value={v.model} onChangeText={(model) => set({ model })} />
+        <Field label="Engine (optional)" placeholder="e.g. Gas 2.0L or Diesel" value={v.engine ?? ''} onChangeText={(engine) => set({ engine })} hint="We’ll ask if your maintenance depends on it." />
       </Card>
 
       <Card>

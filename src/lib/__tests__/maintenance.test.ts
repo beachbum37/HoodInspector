@@ -59,3 +59,11 @@ test('checklist keeps required services only, and reminders land ~500 mi before 
   // 500 mi at 10,000 mi/yr = 18 days earlier.
   assert.equal(reminderDate(v, list[0], '2026-01-01'), '2026-02-25');
 });
+
+test('engine and answers change the lookup key', async () => {
+  const { lookupKey } = await import('../maintenance.ts');
+  const v = car([]);
+  const before = lookupKey(v);
+  assert.notEqual(lookupKey({ ...v, details: ['Gas or diesel engine? Gas'] }), before);
+  assert.notEqual(lookupKey({ ...v, engine: 'Gas' }), before);
+});

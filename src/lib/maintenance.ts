@@ -36,8 +36,8 @@ export const GENERIC_ITEMS: ScheduleItem[] = [
   { key: 'transmission_fluid', name: 'Transmission fluid', intervalMiles: 60_000, intervalMonths: null, required: true },
 ];
 
-export function genericSchedule(forVehicle: string): Schedule {
-  return { version: SCHEDULE_VERSION, items: GENERIC_ITEMS, source: 'generic', forVehicle, fetchedAt: new Date().toISOString() };
+export function genericSchedule(forVehicle: string, forKey?: string): Schedule {
+  return { version: SCHEDULE_VERSION, items: GENERIC_ITEMS, source: 'generic', forVehicle, forKey, fetchedAt: new Date().toISOString() };
 }
 
 /** Miles (in the vehicle's unit) driven per year, and whether that's the 10,000 mi assumption. */
@@ -139,4 +139,9 @@ export function roughTime(days: number): string {
 
 export function vehicleKey(v: Vehicle): string {
   return [v.year, v.make, v.model].map((s) => s.trim()).filter(Boolean).join(' ');
+}
+
+/** Everything the lookup was based on; a change means the schedule should be looked up again. */
+export function lookupKey(v: Vehicle): string {
+  return [vehicleKey(v), v.engine?.trim() ?? '', ...(v.details ?? [])].join(' | ');
 }
