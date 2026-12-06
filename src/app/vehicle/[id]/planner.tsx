@@ -7,12 +7,14 @@ import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native';
 
 import { ClarifyCard } from '@/components/ClarifyCard';
 import { ChecklistRow, NextServiceBox } from '@/components/Planner';
+import { RecallsCard } from '@/components/RecallsCard';
 import { Badge, Body, Button, Card, SectionTitle } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
 import { estimatedToday, isRequired, milesPerYear, reminderDate, upcomingMaintenance, type Upcoming } from '@/lib/maintenance';
 import { formatMiles, latestReading, todayISO, vehicleName } from '@/lib/mileage';
 import { useStore } from '@/lib/store';
 import { colors, fonts, space } from '@/lib/theme';
+import { useRecalls } from '@/lib/useRecalls';
 import { useScheduleLookup } from '@/lib/useScheduleLookup';
 
 const FAILED: Record<string, string> = {
@@ -26,6 +28,7 @@ export default function Planner() {
   const { id, saved } = useLocalSearchParams<{ id: string; saved?: string }>();
   const { getVehicle, upsertVehicle, settings } = useStore();
   const { looking, failed: why, refresh } = useScheduleLookup(id);
+  const recallCheck = useRecalls(id);
   const [showSuggested, setShowSuggested] = useState(false);
   const v = getVehicle(id);
   if (!v) return <Body muted style={{ padding: space(4) }}>This vehicle was removed.</Body>;
@@ -120,6 +123,8 @@ export default function Planner() {
           </Card>
         </>
       )}
+
+      <RecallsCard v={v} checking={recallCheck.checking} failed={recallCheck.failed} />
 
       <View style={{ gap: space(3) }}>
         {last ? <Button title="Log mileage" onPress={() => router.push(`/vehicle/${v.id}/reading`)} /> : null}

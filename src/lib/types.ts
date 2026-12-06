@@ -28,6 +28,9 @@ export type Vehicle = {
   readings: Reading[];
   schedule?: Schedule; // maintenance schedule looked up for this year/make/model
   serviced?: Record<string, ServiceDone>; // last time each schedule item was done, by item key
+  recalls?: RecallList; // NHTSA safety recalls for this year/make/model
+  recallsFixed?: Record<string, ISODate>; // owner-confirmed repairs, by NHTSA campaign number
+  recallsCleared?: Record<string, ISODate>; // not open for this VIN per the owner's nhtsa.gov check, by campaign
   createdAt: string;
   updatedAt: string;
 };
@@ -58,3 +61,17 @@ export type Schedule = {
 };
 
 export type ServiceDone = { miles: number; date: ISODate };
+
+/** One NHTSA safety recall campaign. Listed by year/make/model, so it may not apply to every VIN. */
+export type Recall = {
+  campaign: string; // NHTSA campaign number, e.g. "21V513000"
+  component: string;
+  summary: string;
+  consequence: string;
+  remedy: string;
+  reported: ISODate | '';
+  parkIt: boolean; // NHTSA says don't drive it
+  parkOutside: boolean; // fire risk: park outside
+};
+
+export type RecallList = { forVehicle: string; items: Recall[]; fetchedAt: string };

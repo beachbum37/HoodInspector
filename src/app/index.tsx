@@ -11,13 +11,17 @@ import { reminderDate, requiredChecklist } from '@/lib/maintenance';
 import { formatMiles, latestReading, vehicleName } from '@/lib/mileage';
 import { useStore } from '@/lib/store';
 import type { Vehicle } from '@/lib/types';
-import { colors, fonts, space } from '@/lib/theme';
+import { colors, fonts, radius, space } from '@/lib/theme';
+import { isUrgent, openRecalls } from '@/lib/recalls';
+import { useRecalls } from '@/lib/useRecalls';
 import { useScheduleLookup } from '@/lib/useScheduleLookup';
 
 /** One vehicle's plan: the next required service boxed, then the next two on the checklist. */
 function VehiclePlan({ v }: { v: Vehicle }) {
   const { settings } = useStore();
   const { looking } = useScheduleLookup(v.id);
+  useRecalls(v.id);
+  const recalls = openRecalls(v);
   const last = latestReading(v);
   const list = last ? requiredChecklist(v) : [];
   const top = list.find((u) => u.status !== 'unknown') ?? list[0];
@@ -33,6 +37,15 @@ function VehiclePlan({ v }: { v: Vehicle }) {
         </View>
         <StatusBadge vehicle={v} reminderMonths={settings.reminderMonths} />
       </Pressable>
+
+      {recalls.length > 0 && (
+        <Pressable accessibilityRole="button" onPress={() => router.push(`/vehicle/${v.id}/planner`)} style={[styles.recall, recalls.some(isUrgent) ? { backgroundColor: colors.alertSoft, borderColor: colors.alert } : null]}>
+          <Text style={{ color: recalls.some(isUrgent) ? colors.alert : colors.warn, fontWeight: '700', fontSize: 15, flex: 1 }}>
+            {recalls.length} recall{recalls.length === 1 ? '' : 's'} listed for this model · check your VIN
+          </Text>
+          <Text style={{ color: recalls.some(isUrgent) ? colors.alert : colors.warn, fontSize: 18 }}>›</Text>
+        </Pressable>
+      )}
 
       {!last ? (
         <Card style={{ gap: space(3) }}>
@@ -101,4 +114,5 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space(2) },
   vehicleHead: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginBottom: space(3) },
   name: { fontFamily: fonts.serif, fontSize: 20, fontWeight: '700', color: colors.ink },
+  recall: { flexDirection: 'row', alignItems: 'center', gap: space(2), backgroundColor: colors.warnSoft, borderColor: colors.warn, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space(4), paddingVertical: space(3), marginBottom: space(3) },
 });

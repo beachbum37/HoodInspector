@@ -1,0 +1,60 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { needsRecallCheck, nhtsaDate, openRecalls, parseRecalls } from '../recallData.ts';
+import { recordHtml, servicesDone } from '../record.ts';
+import type { Vehicle } from '../types.ts';
+
+const nhtsa = (n: string, date: string) => ({
+  NHTSACampaignNumber: n, Component: 'SEAT BELTS:REAR/OTHER:RETRACTOR', Summary: 's', Consequence: 'c', Remedy: 'r',
+  ReportReceivedDate: date, parkIt: false, parkOutSide: true,
+});
+
+const van: Vehicle = {
+  id: 'v', nickname: 'Mike', vin: '', year: '2021', make: 'Mercedes-Benz', model: 'Sprinter', engine: 'Gas',
+  readings: [
+    { id: 'a', value: 20000, unit: 'mi', date: '2025-12-01', source: 'manual', createdAt: '' },
+    { id: 'b', value: 27400, unit: 'mi', date: '2026-12-01', source: 'photo', photoUri: 'file:///x.jpg', createdAt: '' },
+  ],
+  schedule: { items: [{ key: 'spark_plugs', name: 'Spark plugs', intervalMiles: 30000, intervalMonths: null, required: true }], source: 'ai', forVehicle: '2021 Mercedes-Benz Sprinter', fetchedAt: '' },
+  serviced: { spark_plugs: { miles: 26000, date: '2026-10-01' }, oil_change: { miles: 27000, date: '2026-11-01' } },
+  recalls: { forVehicle: '2021 Mercedes-Benz Sprinter', items: parseRecalls([nhtsa('21V513000', '07/07/2021'), nhtsa('22V100000', '02/01/2022')]), fetchedAt: '2026-12-01T00:00:00Z' },
+  recallsFixed: { '21V513000': '2026-11-15' },
+  createdAt: '', updatedAt: '',
+};
+
+test('parses NHTSA recalls: dates, components, duplicates, newest first', () => {
+  assert.equal(nhtsaDate('07/07/2021'), '2021-07-07');
+  assert.equal(nhtsaDate('27/04/2022'), '2022-04-27');
+  assert.equal(nhtsaDate('13/12/2024'), '2024-12-13');
+  assert.equal(nhtsaDate(undefined), '');
+  const list = parseRecalls([nhtsa('A', '01/12/2020'), nhtsa('B', '24/03/2021'), nhtsa('A', '01/01/2020'), null]);
+  assert.deepEqual(list.map((r) => r.campaign), ['B', 'A']);
+  assert.equal(list[0].component, 'seat belts · rear/other · retractor');
+  assert.equal(list[0].parkOutside, true);
+});
+
+test('open recalls exclude repaired ones; recheck when details change or a week passes', () => {
+  assert.deepEqual(openRecalls(van).map((r) => r.campaign), ['22V100000']);
+  assert.deepEqual(openRecalls({ ...van, recallsCleared: { '22V100000': '2026-12-02' } }), []);
+  const now = Date.parse('2026-12-03T00:00:00Z');
+  assert.equal(needsRecallCheck(van, now), false);
+  assert.equal(needsRecallCheck(van, Date.parse('2026-12-09T00:00:00Z')), true);
+  assert.equal(needsRecallCheck({ ...van, model: 'Sprinter 2500' }, now), true);
+  assert.equal(needsRecallCheck({ ...van, year: '' }, now), false);
+});
+
+test('vehicle record lists readings, services, recalls and escapes text', () => {
+  assert.deepEqual(servicesDone(van).map((d) => d.name), ['oil change', 'Spark plugs']);
+  const html = recordHtml({ ...van, nickname: 'Mike <3' }, { b: 'data:image/jpeg;base64,AAA' }, '2026-12-05');
+  assert.match(html, /Mike &lt;3/);
+  assert.match(html, /27,400 mi/);
+  assert.match(html, /Odometer photo/);
+  assert.match(html, /Typed by owner/);
+  assert.match(html, /data:image\/jpeg;base64,AAA/);
+  assert.match(html, /Spark plugs/);
+  assert.match(html, /Not checked against the VIN/);
+  assert.match(html, /Repaired/);
+  assert.match(html, /vehiclehistory\.bja\.ojp\.gov/);
+});

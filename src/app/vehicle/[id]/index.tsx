@@ -1,14 +1,16 @@
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import { NextServiceBox } from '@/components/Planner';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Badge, Body, Button, Card, SectionTitle } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
+import { exportRecord } from '@/lib/exportRecord';
 import { requiredChecklist } from '@/lib/maintenance';
 import { annualEstimate, formatMiles, latestReading, sortedReadings, vehicleName } from '@/lib/mileage';
+import { NMVTIS_PAGE } from '@/lib/record';
 import { nextReadingDue } from '@/lib/reminders';
 import { useScheduleLookup } from '@/lib/useScheduleLookup';
 import { useStore } from '@/lib/store';
@@ -46,6 +48,7 @@ export default function VehicleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { getVehicle, removeVehicle, removeReading, settings } = useStore();
   const [openId, setOpenId] = useState<string | undefined>();
+  const [exporting, setExporting] = useState(false);
   const { looking } = useScheduleLookup(id);
   const v = getVehicle(id);
 
@@ -62,6 +65,17 @@ export default function VehicleScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => removeReading(v.id, r.id) },
     ]);
+
+  const exportPdf = async () => {
+    setExporting(true);
+    try {
+      await exportRecord(v);
+    } catch {
+      Alert.alert('Couldn’t create the PDF', 'Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const confirmRemove = () =>
     Alert.alert('Remove this vehicle?', 'Its readings and photos will be deleted from this device.', [
@@ -110,8 +124,20 @@ export default function VehicleScreen() {
         </Card>
       )}
 
+      <Card style={{ gap: space(3) }}>
+        <SectionTitle>Your vehicle record</SectionTitle>
+        <Body muted style={{ fontSize: 13 }}>A PDF you keep: every reading with its odometer photo, the services you’ve marked done and recall repairs. Hand it to a buyer when you sell.</Body>
+        {exporting ? <ActivityIndicator color={colors.primary} /> : <Button title="Export vehicle record (PDF)" onPress={exportPdf} disabled={readings.length === 0} />}
+        {readings.length > 0 && <Button title="Share as text" variant="ghost" onPress={() => Share.share({ message: summary(v) })} />}
+      </Card>
+
+      <Card style={{ gap: space(2) }}>
+        <SectionTitle>Title history</SectionTitle>
+        <Body muted style={{ fontSize: 13 }}>Your record covers the time you’ve owned it. For title brands, salvage and odometer records from before, use a government-approved NMVTIS provider (usually a few dollars per report). Useful when buying a used car.</Body>
+        <Button title="Check title history" variant="secondary" onPress={() => Linking.openURL(NMVTIS_PAGE)} />
+      </Card>
+
       <View style={{ gap: space(3) }}>
-        {readings.length > 0 && <Button title="Share mileage record" variant="secondary" onPress={() => Share.share({ message: summary(v) })} />}
         <Button title="Edit vehicle details" variant="secondary" onPress={() => router.push({ pathname: '/add', params: { id: v.id } })} />
         <Button title="Remove vehicle" variant="danger" onPress={confirmRemove} />
       </View>
