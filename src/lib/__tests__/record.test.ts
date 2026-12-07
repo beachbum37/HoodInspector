@@ -57,6 +57,11 @@ test('vehicle record lists readings, services, recalls and escapes text', () => 
   assert.match(html, /Not checked against the VIN/);
   assert.match(html, /Repaired/);
   assert.match(html, /vehiclehistory\.bja\.ojp\.gov/);
+  assert.doesNotMatch(html, /<h2>Tires/);
+  const withTires = recordHtml({ ...van, tires: [{ id: 't', miles: 23_640, unit: 'mi', which: 'all', brand: 'Michelin', treadWarrantyMiles: 60_000, createdAt: '' }] }, {}, '2026-12-05');
+  assert.match(withTires, /<h2>Tires/);
+  assert.match(withTires, /All four · Michelin/);
+  assert.match(withTires, /about /);
 });
 
 test('model spellings and name check catch near misses', () => {

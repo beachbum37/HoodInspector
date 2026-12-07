@@ -28,6 +28,7 @@ export type Vehicle = {
   readings: Reading[];
   schedule?: Schedule; // maintenance schedule looked up for this year/make/model
   serviced?: Record<string, ServiceDone>; // last time each schedule item was done, by item key
+  tires?: TireSet[]; // tire purchases the owner entered, newest last
   recalls?: RecallList; // NHTSA safety recalls for this year/make/model
   recallsFixed?: Record<string, ISODate>; // owner-confirmed repairs, by NHTSA campaign number
   recallsCleared?: Record<string, ISODate>; // not open for this VIN per the owner's nhtsa.gov check, by campaign
@@ -83,4 +84,16 @@ export type RecallList = {
    * so the model name is checked against NHTSA's model list: unknown names get a suggestion.
    */
   nameCheck?: { known: boolean | null; suggestion?: string };
+};
+
+/** New tires the owner entered. Either the date or the odometer reading may be approximate or missing (not both). */
+export type TireSet = {
+  id: string;
+  date?: ISODate;
+  miles?: number;
+  unit: Unit;
+  which: 'all' | 'front' | 'rear' | 'one';
+  brand?: string; // e.g. "Michelin Defender2"
+  treadWarrantyMiles?: number; // manufacturer's tread-life warranty
+  createdAt: string;
 };

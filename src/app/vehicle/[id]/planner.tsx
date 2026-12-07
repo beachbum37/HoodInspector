@@ -8,6 +8,7 @@ import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native';
 import { ClarifyCard } from '@/components/ClarifyCard';
 import { ChecklistRow, NextServiceBox } from '@/components/Planner';
 import { RecallsCard } from '@/components/RecallsCard';
+import { TiresCard } from '@/components/TiresCard';
 import { Badge, Body, Button, Card, SectionTitle } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
 import { estimatedToday, isRequired, milesPerYear, reminderDate, upcomingMaintenance, type Upcoming } from '@/lib/maintenance';
@@ -124,6 +125,7 @@ export default function Planner() {
         </>
       )}
 
+      <TiresCard v={v} />
       <RecallsCard v={v} checking={recallCheck.checking} failed={recallCheck.failed} />
 
       <View style={{ gap: space(3) }}>

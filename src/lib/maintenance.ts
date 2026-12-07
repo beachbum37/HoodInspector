@@ -8,7 +8,7 @@ import { annualEstimate, latestReading, toUnit, todayISO } from './mileage.ts';
 import type { ISODate, Schedule, ScheduleItem, Unit, Vehicle } from './types.ts';
 
 export const DEFAULT_MILES_PER_YEAR = 10_000;
-export const SCHEDULE_VERSION = 2; // 2: items carry `required`
+export const SCHEDULE_VERSION = 3; // 2: items carry `required`; 3: brake inspection at the pad interval
 /** Remind this far ahead of a projected due mileage (converted to days at the driving rate). */
 export const REMIND_MILES_BEFORE = 500;
 
@@ -25,12 +25,31 @@ export type Upcoming = {
 };
 
 /** A generic schedule for when the lookup is unavailable. Clearly labeled as generic in the UI. */
+/**
+ * Brake pads wear out rather than having a replacement interval, so the planner always lists a
+ * brake inspection at the manufacturer's brake pad interval. This is the fallback when the lookup
+ * doesn't give one.
+ */
+export const BRAKE_INSPECTION_FALLBACK: ScheduleItem = {
+  key: 'brake_inspection', name: 'Inspect brakes (pads and rotors)', intervalMiles: 15_000, intervalMonths: 12, required: false,
+  note: 'Typical interval; check your owner’s manual for your brake pad interval.',
+};
+
+/** Not "required" work, but always on the checklist (the owner asked to see them). */
+export const ALWAYS_LISTED = ['brake_inspection'];
+
+/** Adds the brake inspection if a schedule lacks one. */
+export function withBrakeInspection(items: ScheduleItem[]): ScheduleItem[] {
+  return items.some((i) => i.key === 'brake_inspection') ? items : [...items, BRAKE_INSPECTION_FALLBACK];
+}
+
 export const GENERIC_ITEMS: ScheduleItem[] = [
   { key: 'oil_change', name: 'Oil and filter change', intervalMiles: 5_000, intervalMonths: 6, required: true },
   { key: 'tire_rotation', name: 'Tire rotation', intervalMiles: 7_500, intervalMonths: null, required: false },
   { key: 'engine_air_filter', name: 'Engine air filter', intervalMiles: 30_000, intervalMonths: null, required: true },
   { key: 'cabin_air_filter', name: 'Cabin air filter', intervalMiles: 15_000, intervalMonths: 12, required: false },
   { key: 'brake_fluid', name: 'Brake fluid', intervalMiles: null, intervalMonths: 36, required: true },
+  BRAKE_INSPECTION_FALLBACK,
   { key: 'coolant', name: 'Engine coolant', intervalMiles: 100_000, intervalMonths: 60, required: true },
   { key: 'spark_plugs', name: 'Spark plugs', intervalMiles: 100_000, intervalMonths: null, required: true },
   { key: 'transmission_fluid', name: 'Transmission fluid', intervalMiles: 60_000, intervalMonths: null, required: true },
@@ -71,7 +90,7 @@ export function upcomingMaintenance(v: Vehicle, schedule: Schedule, today = toda
   if (!now) return [];
   const { perYear } = milesPerYear(v, now.unit);
 
-  const list = schedule.items.map<Upcoming>((item) => {
+  const list = withBrakeInspection(schedule.items).map<Upcoming>((item) => {
     const done = v.serviced?.[item.key];
     const intervalMiles = item.intervalMiles ? toUnit(item.intervalMiles, 'mi', now.unit) : undefined;
 
@@ -105,7 +124,8 @@ export function upcomingMaintenance(v: Vehicle, schedule: Schedule, today = toda
   return list.sort((a, b) => (a.daysToGo ?? Infinity) - (b.daysToGo ?? Infinity));
 }
 
-export const isRequired = (u: Upcoming) => u.item.required !== false;
+/** On the planner's checklist: required work, plus the brake inspection. */
+export const isRequired = (u: Upcoming) => u.item.required !== false || ALWAYS_LISTED.includes(u.item.key);
 
 /** Required services only, soonest first: the planner's checklist. */
 export function requiredChecklist(v: Vehicle, today = todayISO()): Upcoming[] {

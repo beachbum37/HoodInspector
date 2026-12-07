@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { estimatedToday, genericSchedule, milesPerYear, upcomingMaintenance } from '../maintenance.ts';
+import { estimatedToday, genericSchedule, milesPerYear, requiredChecklist, upcomingMaintenance } from '../maintenance.ts';
 import type { Vehicle } from '../types.ts';
 
 const car = (readings: [string, number][], serviced?: Vehicle['serviced']): Vehicle => ({
@@ -45,7 +45,7 @@ test('uses last service when known, and the time limit if it comes first', () =>
   assert.equal(oil.status, 'now');
 });
 
-test('checklist keeps required services only, and reminders land ~500 mi before due', async () => {
+test('checklist keeps required services (plus the brake inspection), and reminders land ~500 mi before due', async () => {
   const { requiredChecklist, reminderDate } = await import('../maintenance.ts');
   const v = car([['2026-01-01', 28000]]);
   v.schedule = { ...genericSchedule('x'), items: [
@@ -53,7 +53,7 @@ test('checklist keeps required services only, and reminders land ~500 mi before 
     { key: 'tire_rotation', name: 'Tire rotation', intervalMiles: 5000, intervalMonths: null, required: false },
   ] };
   const list = requiredChecklist(v, '2026-01-01');
-  assert.deepEqual(list.map((u) => u.item.key), ['spark_plugs']);
+  assert.deepEqual(list.map((u) => u.item.key), ['spark_plugs', 'brake_inspection']);
   assert.equal(list[0].dueAtMiles, 30000);
   assert.equal(list[0].daysToGo, 73); // 2,000 mi at 10,000 mi/yr
   // 500 mi at 10,000 mi/yr = 18 days earlier.
@@ -66,4 +66,15 @@ test('engine and answers change the lookup key', async () => {
   const before = lookupKey(v);
   assert.notEqual(lookupKey({ ...v, details: ['Gas or diesel engine? Gas'] }), before);
   assert.notEqual(lookupKey({ ...v, engine: 'Gas' }), before);
+});
+
+test('brake inspection is always on the checklist, at the schedule interval or the fallback', () => {
+  const base: Vehicle = { id: 'b', nickname: '', vin: '', year: '2021', make: 'Mercedes-Benz', model: 'Sprinter', createdAt: '', updatedAt: '',
+    readings: [{ id: 'r', value: 27_400, unit: 'mi', date: '2026-12-01', source: 'manual', createdAt: '' }] };
+  const plain = { ...base, schedule: { items: [{ key: 'spark_plugs', name: 'Spark plugs', intervalMiles: 30_000, intervalMonths: null, required: true }], source: 'ai' as const, forVehicle: 'x', fetchedAt: '' } };
+  const brake = requiredChecklist(plain, '2026-12-01').find((u) => u.item.key === 'brake_inspection');
+  assert.equal(brake?.dueAtMiles, 30_000); // fallback every 15,000 mi
+  const own = { ...plain, schedule: { ...plain.schedule, items: [...plain.schedule.items, { key: 'brake_inspection', name: 'Inspect brakes', intervalMiles: 20_000, intervalMonths: null, required: false }] } };
+  assert.equal(requiredChecklist(own, '2026-12-01').find((u) => u.item.key === 'brake_inspection')?.dueAtMiles, 40_000);
+  assert.ok(genericSchedule('x').items.some((i) => i.key === 'brake_inspection'));
 });

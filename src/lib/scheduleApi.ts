@@ -2,7 +2,7 @@
 // Relative URLs reach the dev server in development and the `origin` set in app.json in
 // production. Falls back to a clearly labeled generic schedule when the lookup fails.
 
-import { genericSchedule, lookupKey, SCHEDULE_VERSION, vehicleKey } from './maintenance';
+import { genericSchedule, lookupKey, SCHEDULE_VERSION, vehicleKey, withBrakeInspection } from './maintenance';
 import type { Schedule, Vehicle } from './types';
 
 const URL = process.env.EXPO_PUBLIC_SCHEDULE_API_URL || '/api/schedule';
@@ -28,7 +28,7 @@ export async function lookupSchedule(v: Vehicle): Promise<LookupResult> {
     const json = await res.json();
     if (!Array.isArray(json.items) || !json.items.length) return { schedule: genericSchedule(key, fk), failed: 'unavailable' };
     return {
-      schedule: { version: SCHEDULE_VERSION, items: json.items, source: 'ai', forVehicle: key, forKey: fk, clarify: json.clarify ?? undefined, confidence: json.confidence, notes: json.notes, model: json.model, fetchedAt: new Date().toISOString() },
+      schedule: { version: SCHEDULE_VERSION, items: withBrakeInspection(json.items), source: 'ai', forVehicle: key, forKey: fk, clarify: json.clarify ?? undefined, confidence: json.confidence, notes: json.notes, model: json.model, fetchedAt: new Date().toISOString() },
     };
   } catch {
     return { schedule: genericSchedule(key, fk), failed: 'offline' };

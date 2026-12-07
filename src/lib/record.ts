@@ -3,6 +3,7 @@
 
 import { formatDate } from './dates.ts';
 import { recallStatus } from './recallData.ts';
+import { tireHistory, WHICH_LABEL } from './tires.ts';
 import { annualEstimate, formatMiles, sortedReadings, todayISO, vehicleName } from './mileage.ts';
 import type { Vehicle } from './types.ts';
 
@@ -58,6 +59,18 @@ export function recordHtml(v: Vehicle, photos: Record<string, string> = {}, toda
         .join('')}</table><p class="muted">The most recent time each service was marked done.</p>`
     : '<p class="muted">No services marked done yet.</p>';
 
+  const tires = tireHistory(v, today);
+  const tireBody = tires.length
+    ? `<table><tr><th>Put on</th><th>Odometer</th><th>Tires</th><th>Tread warranty</th></tr>${tires
+        .map((t) => row([
+          t.date ? `${t.estimated === 'date' ? 'about ' : ''}${esc(formatDate(t.date))}` : '—',
+          t.miles !== undefined ? `${t.estimated === 'miles' ? 'about ' : ''}${esc(formatMiles(t.miles, t.set.unit))}` : '—',
+          esc([WHICH_LABEL[t.set.which], t.set.brand].filter(Boolean).join(' · ')),
+          t.set.treadWarrantyMiles ? esc(formatMiles(t.set.treadWarrantyMiles, t.set.unit)) : '—',
+        ]))
+        .join('')}</table><p class="muted">Entered by the owner. “About” values are estimated from the mileage log.</p>`
+    : '';
+
   const recallBody = !v.recalls
     ? '<p class="muted">Not checked yet.</p>'
     : recalls.length === 0
@@ -107,6 +120,7 @@ export function recordHtml(v: Vehicle, photos: Record<string, string> = {}, toda
 ${section('Mileage log', mileage)}
 ${gallery ? section('Odometer photos', gallery) : ''}
 ${section('Maintenance done', services)}
+${tireBody ? section('Tires', tireBody) : ''}
 ${section('Safety recalls', recallBody)}
 <footer>
   Prepared ${esc(formatDate(today))} with Hood Inspector from the owner’s own records. Photo readings are the owner’s odometer photos, dated when taken; typed readings were entered by hand; services are marked done by the owner.

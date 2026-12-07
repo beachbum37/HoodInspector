@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Share, StyleS
 
 import { NextServiceBox } from '@/components/Planner';
 import { StatusBadge } from '@/components/StatusBadge';
+import { TiresCard } from '@/components/TiresCard';
 import { Badge, Body, Button, Card, SectionTitle } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
 import { exportRecord } from '@/lib/exportRecord';
@@ -124,9 +125,11 @@ export default function VehicleScreen() {
         </Card>
       )}
 
+      <TiresCard v={v} />
+
       <Card style={{ gap: space(3) }}>
         <SectionTitle>Your vehicle record</SectionTitle>
-        <Body muted style={{ fontSize: 13 }}>A PDF you keep: every reading with its odometer photo, the services you’ve marked done and recall repairs. Hand it to a buyer when you sell.</Body>
+        <Body muted style={{ fontSize: 13 }}>A PDF you keep: every reading with its odometer photo, the services you’ve marked done, tires and recall repairs. Hand it to a buyer when you sell.</Body>
         {exporting ? <ActivityIndicator color={colors.primary} /> : <Button title="Export vehicle record (PDF)" onPress={exportPdf} disabled={readings.length === 0} />}
         {readings.length > 0 && <Button title="Share as text" variant="ghost" onPress={() => Share.share({ message: summary(v) })} />}
       </Card>
