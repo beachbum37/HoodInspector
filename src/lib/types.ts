@@ -74,4 +74,13 @@ export type Recall = {
   parkOutside: boolean; // fire risk: park outside
 };
 
-export type RecallList = { forVehicle: string; items: Recall[]; fetchedAt: string };
+export type RecallList = {
+  forVehicle: string;
+  items: Recall[];
+  fetchedAt: string;
+  /**
+   * Set when nothing was found. NHTSA answers "no recalls" and "no such model name" the same way,
+   * so the model name is checked against NHTSA's model list: unknown names get a suggestion.
+   */
+  nameCheck?: { known: boolean | null; suggestion?: string };
+};

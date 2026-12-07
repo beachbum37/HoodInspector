@@ -6,6 +6,38 @@ import type { Recall, Vehicle } from './types.ts';
 export const NHTSA_RECALLS_PAGE = 'https://www.nhtsa.gov/recalls';
 const REFRESH_DAYS = 7;
 
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/**
+ * Spellings of a model name to try, since NHTSA matches names exactly (case aside):
+ * "F150" and "F 150" become "F-150", and "F-150" also tries "F150".
+ */
+export function modelSpellings(model: string): string[] {
+  const m = model.trim().replace(/\s+/g, ' ');
+  const hyphened = m.replace(/\b([A-Za-z]+)[ ]?(\d+)\b/g, '$1-$2');
+  const joined = hyphened.replace(/\b([A-Za-z]+)-(\d+)\b/g, '$1$2');
+  const seen = new Set<string>();
+  return [m, hyphened, joined].filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
+}
+
+/**
+ * Checks a typed model name against NHTSA's model names for that make and year. `known` is
+ * null when the list is empty (couldn't check). A near miss ("F150", "Civic Sedan") gets a suggestion.
+ */
+export function checkModelName(typed: string, names: string[]): { known: boolean | null; suggestion?: string } {
+  const unique = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
+  if (unique.length === 0) return { known: null };
+  const t = squash(typed);
+  const exact = unique.find((n) => n.toLowerCase() === typed.trim().toLowerCase());
+  if (exact) return { known: true };
+  const same = unique.find((n) => squash(n) === t);
+  if (same) return { known: false, suggestion: same };
+  const close = unique
+    .filter((n) => squash(n).length >= 2 && (t.startsWith(squash(n)) || squash(n).startsWith(t)))
+    .sort((a, b) => squash(b).length - squash(a).length)[0];
+  return close ? { known: false, suggestion: close } : { known: false };
+}
+
 /** NHTSA's recall API writes day/month/year: "27/04/2022" to "2022-04-27" (ISO passes through); '' if unreadable. */
 export function nhtsaDate(s: unknown): Recall['reported'] {
   if (typeof s !== 'string') return '';

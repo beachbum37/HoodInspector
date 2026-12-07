@@ -61,7 +61,9 @@ export function recordHtml(v: Vehicle, photos: Record<string, string> = {}, toda
   const recallBody = !v.recalls
     ? '<p class="muted">Not checked yet.</p>'
     : recalls.length === 0
-      ? `<p>NHTSA lists no safety recalls for the ${esc(v.recalls.forVehicle)} (checked ${esc(formatDate(v.recalls.fetchedAt.slice(0, 10)))}).</p>`
+      ? v.recalls.nameCheck?.known === false
+        ? `<p class="muted">Not checked: NHTSA doesn’t list this model name. Check recalls by VIN at nhtsa.gov/recalls.</p>`
+        : `<p>NHTSA lists no safety recalls under the name ${esc(v.recalls.forVehicle)} (checked ${esc(formatDate(v.recalls.fetchedAt.slice(0, 10)))}). Confirm by VIN at nhtsa.gov/recalls.</p>`
       : `<table><tr><th>Campaign</th><th>Recall</th><th>Status</th></tr>${recalls
           .map((r) => {
             const st = recallStatus(v, r.campaign);

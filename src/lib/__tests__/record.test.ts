@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { needsRecallCheck, nhtsaDate, openRecalls, parseRecalls } from '../recallData.ts';
+import { checkModelName, modelSpellings, needsRecallCheck, nhtsaDate, openRecalls, parseRecalls } from '../recallData.ts';
 import { recordHtml, servicesDone } from '../record.ts';
 import type { Vehicle } from '../types.ts';
 
@@ -57,4 +57,24 @@ test('vehicle record lists readings, services, recalls and escapes text', () => 
   assert.match(html, /Not checked against the VIN/);
   assert.match(html, /Repaired/);
   assert.match(html, /vehiclehistory\.bja\.ojp\.gov/);
+});
+
+test('model spellings and name check catch near misses', () => {
+  assert.deepEqual(modelSpellings('F150'), ['F150', 'F-150']);
+  assert.deepEqual(modelSpellings('F-150'), ['F-150', 'F150']);
+  assert.deepEqual(modelSpellings('cx 50'), ['cx 50', 'cx-50', 'cx50']);
+  assert.deepEqual(modelSpellings('Sprinter'), ['Sprinter']);
+  const ford = ['F-150', 'Transit Connect', 'Transit', 'Edge'];
+  assert.deepEqual(checkModelName('f-150', ford), { known: true });
+  assert.deepEqual(checkModelName('F150', ford), { known: false, suggestion: 'F-150' });
+  assert.deepEqual(checkModelName('Transit Connect Wagon', ford), { known: false, suggestion: 'Transit Connect' });
+  assert.deepEqual(checkModelName('Zephyr', ford), { known: false });
+  assert.deepEqual(checkModelName('Anything', []), { known: null });
+});
+
+test('record never calls an unmatched model recall-free', () => {
+  const none = { ...van, recalls: { forVehicle: '2021 Ford F150', items: [], fetchedAt: '2026-12-01T00:00:00Z', nameCheck: { known: false, suggestion: 'F-150' } } };
+  assert.match(recordHtml(none), /Not checked: NHTSA doesn’t list this model name/);
+  const clean = { ...none, recalls: { ...none.recalls, nameCheck: { known: true } } };
+  assert.match(recordHtml(clean), /Confirm by VIN/);
 });

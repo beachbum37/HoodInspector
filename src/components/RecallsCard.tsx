@@ -63,10 +63,23 @@ export function RecallsCard({ v, checking, failed }: { v: Vehicle; checking: boo
   }
 
   if (list.items.length === 0) {
+    const check = list.nameCheck;
+    const unknown = check?.known === false;
+    const useSuggestion = () => check?.suggestion && upsertVehicle({ ...v, model: check.suggestion });
     return (
-      <Card style={{ gap: space(2) }}>
-        <SectionTitle right={<Badge tone="ok" text="None on record" />}>Safety recalls</SectionTitle>
-        <Body muted style={{ fontSize: 13 }}>NHTSA lists no recalls for the {list.forVehicle}. Checked {formatDate(list.fetchedAt.slice(0, 10))}.</Body>
+      <Card style={{ gap: space(2), ...(unknown ? { borderColor: colors.warn, backgroundColor: colors.warnSoft } : {}) }}>
+        <SectionTitle right={<Badge tone={unknown ? 'warn' : 'muted'} text={unknown ? 'Name not found' : 'None found'} />}>Safety recalls</SectionTitle>
+        {unknown ? (
+          <Body style={{ fontSize: 14 }}>
+            NHTSA doesn’t list a “{v.model.trim()}” for {v.year} {v.make}, so we couldn’t check recalls.{check?.suggestion ? ` Did you mean “${check.suggestion}”?` : ' Check the model name, or search your VIN.'}
+          </Body>
+        ) : (
+          <Body muted style={{ fontSize: 13 }}>
+            NHTSA lists no recalls under the name “{list.forVehicle}”. Its lists sometimes use a longer name (like “Sprinter 2500”), so search your VIN to be sure. Checked {formatDate(list.fetchedAt.slice(0, 10))}.
+          </Body>
+        )}
+        {unknown && check?.suggestion ? <Button title={`Use “${check.suggestion}”`} onPress={useSuggestion} /> : null}
+        <Button variant={unknown && check?.suggestion ? 'secondary' : 'ghost'} title="Search my VIN at NHTSA" onPress={() => Linking.openURL(NHTSA_RECALLS_PAGE)} />
       </Card>
     );
   }
