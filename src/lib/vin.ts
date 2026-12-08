@@ -1,3 +1,5 @@
+import type { VinFacts } from './priority/profile';
+
 const TRANSLIT: Record<string, number> = {
   A: 1, B: 2, C: 3, D: 4, E: 5, F: 6, G: 7, H: 8,
   J: 1, K: 2, L: 3, M: 4, N: 5, P: 7, R: 9,
@@ -22,7 +24,7 @@ export function isValidVin(vin: string): boolean {
   return vin[8] === check;
 }
 
-export type DecodedVin = { year: string; make: string; model: string; engine: string };
+export type DecodedVin = { year: string; make: string; model: string; engine: string; facts: VinFacts };
 
 /**
  * Decodes a VIN with NHTSA's free public vPIC service. Only the VIN is sent.
@@ -39,7 +41,14 @@ export async function decodeVin(vin: string): Promise<DecodedVin | null> {
     const liters = r.DisplacementL ? `${Number(r.DisplacementL).toFixed(1)}L` : '';
     const cyl = r.EngineCylinders ? `${r.EngineCylinders}-cyl` : '';
     const fuel = r.FuelTypePrimary ? (/diesel/i.test(r.FuelTypePrimary) ? 'Diesel' : /electric/i.test(r.FuelTypePrimary) ? 'Electric' : 'Gas') : '';
-    return { year: r.ModelYear ?? '', make: title(r.Make), model: r.Model ?? '', engine: [fuel, liters, cyl].filter(Boolean).join(' ') };
+    const str = (k: string) => (typeof r[k] === 'string' && r[k].trim() && r[k] !== 'Not Applicable' ? r[k].trim() : undefined);
+    const facts: VinFacts = {
+      make: r.Make, model: r.Model ?? '', year: r.ModelYear ?? '',
+      fuel: str('FuelTypePrimary'), electrification: str('ElectrificationLevel'), turbo: str('Turbo'), injection: str('FuelInjectionType'),
+      engineModel: str('EngineModel'), displacementL: str('DisplacementL'), cylinders: str('EngineCylinders'),
+      transmissionStyle: str('TransmissionStyle'), transmissionSpeeds: str('TransmissionSpeeds'), driveType: str('DriveType'),
+    };
+    return { year: r.ModelYear ?? '', make: title(r.Make), model: r.Model ?? '', engine: [fuel, liters, cyl].filter(Boolean).join(' '), facts };
   } catch {
     return null;
   }

@@ -26,6 +26,10 @@ export type Vehicle = {
   /** Answers to questions the schedule lookup asked, e.g. "Gas or diesel engine? Gas". */
   details?: string[];
   readings: Reading[];
+  /** What decides which failure-prevention services apply (priority engine). Owner answers. */
+  profile?: VehicleProfile;
+  /** Engine/transmission/drivetrain guessed from the VIN decode; the owner confirms them. */
+  vinGuess?: ProfileGuess;
   schedule?: Schedule; // maintenance schedule looked up for this year/make/model
   serviced?: Record<string, ServiceDone>; // last time each schedule item was done, by item key
   tires?: TireSet[]; // tire purchases the owner entered, newest last
@@ -56,12 +60,26 @@ export type Schedule = {
   /** The lookup needs one more fact to be exact (e.g. gas or diesel). Items meanwhile fit the most common version. */
   clarify?: { question: string; options: string[] };
   confidence?: 'high' | 'medium' | 'low';
+  /** The lookup's guess at the engine/transmission/drivetrain options (priority engine lists). */
+  profile?: ProfileGuess;
   notes?: string;
   model?: string;
   fetchedAt: string;
 };
 
-export type ServiceDone = { miles: number; date: ISODate };
+export type ServiceDone = {
+  miles: number;
+  date: ISODate;
+  /** Which value was worked out from the mileage log when the owner gave only the other. */
+  estimated?: 'miles' | 'date';
+};
+
+/** Option labels from the priority engine's lists; NOT_SURE when the owner doesn't know. */
+export type ProfileGuess = { engine?: string; transmission?: string; drivetrain?: string };
+export type VehicleProfile = ProfileGuess & {
+  usage?: string; // "Normal", "Severe (...)" or "Rideshare / delivery"
+  salt?: boolean; // roads salted in winter
+};
 
 /** One NHTSA safety recall campaign. Listed by year/make/model, so it may not apply to every VIN. */
 export type Recall = {

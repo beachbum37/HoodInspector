@@ -7,7 +7,9 @@ import { ChecklistRow, NextServiceBox } from '@/components/Planner';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Body, Button, Card, Logo, Title } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
-import { reminderDate, requiredChecklist } from '@/lib/maintenance';
+import { reminderDate } from '@/lib/maintenance';
+import { maintenancePlan } from '@/lib/plan';
+import { ProfileCard } from '@/components/ProfileCard';
 import { formatMiles, latestReading, vehicleName } from '@/lib/mileage';
 import { useStore } from '@/lib/store';
 import type { Vehicle } from '@/lib/types';
@@ -23,8 +25,9 @@ function VehiclePlan({ v }: { v: Vehicle }) {
   useRecalls(v.id);
   const recalls = openRecalls(v);
   const last = latestReading(v);
-  const list = last ? requiredChecklist(v) : [];
-  const top = list.find((u) => u.status !== 'unknown') ?? list[0];
+  const plan = last ? maintenancePlan(v) : undefined;
+  const list = plan?.checklist ?? [];
+  const top = plan?.top;
   const then = list.filter((u) => u !== top && u.status !== 'unknown').slice(0, 2);
   const open = () => router.push(last ? `/vehicle/${v.id}/planner` : `/vehicle/${v.id}/reading`);
 
@@ -57,6 +60,7 @@ function VehiclePlan({ v }: { v: Vehicle }) {
       ) : (
         <>
           <ClarifyCard v={v} looking={looking} />
+          <ProfileCard v={v} />
           <Pressable accessibilityRole="button" onPress={open}>
             <NextServiceBox u={top} unit={last.unit} remindOn={settings.maintenanceReminders ? reminderDate(v, top) : undefined} compact />
           </Pressable>

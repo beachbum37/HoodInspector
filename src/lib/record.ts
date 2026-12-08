@@ -5,6 +5,8 @@ import { formatDate } from './dates.ts';
 import { recallStatus } from './recallData.ts';
 import { tireHistory, WHICH_LABEL } from './tires.ts';
 import { annualEstimate, formatMiles, sortedReadings, todayISO, vehicleName } from './mileage.ts';
+import { serviceKey } from './plan.ts';
+import { SERVICES } from './priority/rules.ts';
 import type { Vehicle } from './types.ts';
 
 export const NMVTIS_PAGE = 'https://vehiclehistory.bja.ojp.gov/nmvtis_vehiclehistory';
@@ -12,9 +14,9 @@ export const MAX_PHOTOS = 12;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-/** Services marked done, newest first, named from the schedule when it has the item. */
+/** Services marked done, newest first, named from the schedule (or the priority engine) when it has the item. */
 export function servicesDone(v: Vehicle) {
-  const names = new Map((v.schedule?.items ?? []).map((i) => [i.key, i.name]));
+  const names = new Map([...[...SERVICES].reverse().map((r) => [serviceKey(r), r.name] as const), ...(v.schedule?.items ?? []).map((i) => [i.key, i.name] as const)]);
   return Object.entries(v.serviced ?? {})
     .map(([key, d]) => ({ name: names.get(key) ?? key.replace(/_/g, ' '), ...d }))
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -55,7 +57,7 @@ export function recordHtml(v: Vehicle, photos: Record<string, string> = {}, toda
 
   const services = done.length
     ? `<table><tr><th>Service</th><th>Date</th><th>Odometer</th></tr>${done
-        .map((d) => row([esc(d.name), esc(formatDate(d.date)), esc(formatMiles(d.miles, unit))]))
+        .map((d) => row([esc(d.name), esc(formatDate(d.date)) + (d.estimated === 'date' ? ' (estimated)' : ''), esc(formatMiles(d.miles, unit)) + (d.estimated === 'miles' ? ' (estimated)' : '')]))
         .join('')}</table><p class="muted">The most recent time each service was marked done.</p>`
     : '<p class="muted">No services marked done yet.</p>';
 

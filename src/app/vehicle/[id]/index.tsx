@@ -9,7 +9,7 @@ import { TiresCard } from '@/components/TiresCard';
 import { Badge, Body, Button, Card, SectionTitle } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
 import { exportRecord } from '@/lib/exportRecord';
-import { requiredChecklist } from '@/lib/maintenance';
+import { maintenancePlan } from '@/lib/plan';
 import { annualEstimate, formatMiles, latestReading, sortedReadings, vehicleName } from '@/lib/mileage';
 import { NMVTIS_PAGE } from '@/lib/record';
 import { nextReadingDue } from '@/lib/reminders';
@@ -59,7 +59,7 @@ export default function VehicleScreen() {
   const est = annualEstimate(v);
   const readings = sortedReadings(v).reverse();
   const due = nextReadingDue(v, settings.reminderMonths);
-  const next = last ? requiredChecklist(v).find((u) => u.status !== 'unknown') : undefined;
+  const next = last ? maintenancePlan(v).top : undefined;
 
   const confirmDeleteReading = (r: Reading) =>
     Alert.alert('Delete this reading?', `${formatMiles(r.value, r.unit)} on ${formatDate(r.date)}${r.photoUri ? ' and its photo' : ''} will be removed.`, [

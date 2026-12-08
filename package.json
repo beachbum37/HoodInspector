@@ -44,7 +44,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/__tests__/*.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/__tests__/*.test.ts src/lib/priority/__tests__/*.test.ts",
     "lint": "expo lint"
   },
   "private": true

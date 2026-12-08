@@ -7,12 +7,16 @@ import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native';
 
 import { ClarifyCard } from '@/components/ClarifyCard';
 import { ChecklistRow, NextServiceBox } from '@/components/Planner';
+import { ProfileCard } from '@/components/ProfileCard';
 import { RecallsCard } from '@/components/RecallsCard';
 import { TiresCard } from '@/components/TiresCard';
 import { Badge, Body, Button, Card, SectionTitle } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
-import { estimatedToday, isRequired, milesPerYear, reminderDate, upcomingMaintenance, type Upcoming } from '@/lib/maintenance';
+import { estimatedToday, milesPerYear, reminderDate, type Upcoming } from '@/lib/maintenance';
 import { formatMiles, latestReading, todayISO, vehicleName } from '@/lib/mileage';
+import { maintenancePlan, ownerNote } from '@/lib/plan';
+import { effectiveProfile } from '@/lib/priority/profile';
+import type { EngineRow } from '@/lib/priority/engine';
 import { useStore } from '@/lib/store';
 import { colors, fonts, space } from '@/lib/theme';
 import { useRecalls } from '@/lib/useRecalls';
@@ -37,11 +41,12 @@ export default function Planner() {
   const last = latestReading(v);
   const today = estimatedToday(v);
   const rate = last ? milesPerYear(v, last.unit) : undefined;
-  const all = v.schedule && last ? upcomingMaintenance(v, v.schedule) : [];
-  const required = all.filter(isRequired);
-  const suggested = all.filter((u) => !isRequired(u));
-  const top = required.find((u) => u.status !== 'unknown') ?? required[0];
+  const plan = last ? maintenancePlan(v) : undefined;
+  const required = plan?.checklist ?? [];
+  const suggested = plan?.suggested ?? [];
+  const top = plan?.top;
   const rest = required.filter((u) => u !== top);
+  const profile = effectiveProfile(v);
   const failed = why ? FAILED[why] : undefined;
 
   const markDone = (u: Upcoming) => {
@@ -53,6 +58,7 @@ export default function Planner() {
         const { [u.item.key]: _removed, ...others } = v.serviced ?? {};
         upsertVehicle({ ...v, serviced: others });
       } }] : []),
+      { text: 'Done earlier…', onPress: () => router.push({ pathname: '/vehicle/[id]/service', params: { id: v.id, key: u.item.key } }) },
       { text: 'Done today', onPress: () => upsertVehicle({ ...v, serviced: { ...v.serviced, [u.item.key]: { miles: today.miles, date: todayISO() } } }) },
     ]);
   };
@@ -91,6 +97,7 @@ export default function Planner() {
       ) : (
         <>
           <ClarifyCard v={v} looking={looking} />
+          <ProfileCard v={v} />
           {top ? (
             <NextServiceBox u={top} unit={last.unit} remindOn={settings.maintenanceReminders ? reminderDate(v, top) : undefined} onDone={() => markDone(top)} />
           ) : (
@@ -102,7 +109,16 @@ export default function Planner() {
               <SectionTitle>Then</SectionTitle>
               {rest.map((u, i) => <ChecklistRow key={u.item.key} u={u} unit={last.unit} onDone={() => markDone(u)} last={i === rest.length - 1 && !showSuggested} />)}
               {showSuggested && suggested.map((u, i) => <ChecklistRow key={u.item.key} u={u} unit={last.unit} onDone={() => markDone(u)} muted last={i === suggested.length - 1} />)}
-              <Body muted style={{ fontSize: 12, marginTop: space(2) }}>Tap a circle when a service is done. Without a service date, we count to the next standard milestone.</Body>
+              <Body muted style={{ fontSize: 12, marginTop: space(2) }}>Tap a circle when a service is done, today or earlier. Without a record, routine services count to the next standard milestone and fluid changes count from new.</Body>
+            </Card>
+          )}
+
+          {plan && (plan.conditional.length > 0 || plan.upsells.length > 0 || plan.manual.length > 0) && (
+            <Card style={{ gap: space(3) }}>
+              <SectionTitle>Not on a schedule</SectionTitle>
+              <RowList title="Only if there’s a symptom" rows={plan.conditional} />
+              <RowList title="Usually not needed" rows={plan.upsells} hint="Often offered at the counter. Skip these unless your manual or a specific problem calls for them." />
+              <RowList title="Check your owner’s manual" rows={plan.manual} />
             </Card>
           )}
 
@@ -117,6 +133,11 @@ export default function Planner() {
                 : 'Typical required services for most cars, not specific to yours.'}
             </Body>
             {v.schedule.notes ? <Body muted style={{ fontSize: 13 }}>{v.schedule.notes}</Body> : null}
+            <Body muted style={{ fontSize: 13 }}>
+              Services that prevent costly failures come from a priority engine: the chance of failure if skipped, times the repair cost, for {[profile.engine, profile.transmission, profile.drivetrain].filter(Boolean).join(' · ') || 'your vehicle'}, {profile.usage.replace(/ \(.*\)$/, '').toLowerCase()} driving{profile.salt ? ', salted roads' : ''}.
+              {plan?.mbiClass ? ` Repair-cost class ${plan.mbiClass} of 15 (from a filed extended-warranty rate table).` : ''} Failure chances are estimates, not measurements.
+            </Body>
+            <Button variant="ghost" title="Edit driving and drivetrain" onPress={() => router.push(`/vehicle/${v.id}/profile`)} />
             {failed ? <Body style={{ fontSize: 13, color: colors.warn }}>{failed}</Body> : null}
             {suggested.length > 0 && (
               <Button variant="ghost" title={showSuggested ? 'Hide suggested services' : `Show ${suggested.length} suggested service${suggested.length === 1 ? '' : 's'} (not required)`} onPress={() => setShowSuggested((s) => !s)} />
@@ -135,5 +156,21 @@ export default function Planner() {
         {!(v.year && v.make && v.model) && <Button title="Add year, make and model" variant="ghost" onPress={() => router.push({ pathname: '/add', params: { id: v.id } })} />}
       </View>
     </ScrollView>
+  );
+}
+
+/** A short list of engine rows with their notes. */
+function RowList({ title, rows, hint }: { title: string; rows: EngineRow[]; hint?: string }) {
+  if (!rows.length) return null;
+  return (
+    <View style={{ gap: space(1) }}>
+      <Body muted style={{ fontSize: 13, fontWeight: '700' }}>{title.toUpperCase()}</Body>
+      {hint ? <Body muted style={{ fontSize: 12 }}>{hint}</Body> : null}
+      {rows.map((r) => (
+        <Body key={r.rule.id} style={{ fontSize: 14 }}>
+          {r.rule.name}{ownerNote(r.rule.note) ? <Text style={{ color: colors.inkMuted }}> · {ownerNote(r.rule.note)}</Text> : null}
+        </Body>
+      ))}
+    </View>
   );
 }

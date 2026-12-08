@@ -3,11 +3,29 @@
 // production. Falls back to a clearly labeled generic schedule when the lookup fails.
 
 import { genericSchedule, lookupKey, SCHEDULE_VERSION, vehicleKey, withBrakeInspection } from './maintenance';
-import type { Schedule, Vehicle } from './types';
+import { DRIVETRAIN_CHOICES, ENGINE_CHOICES, TRANSMISSION_CHOICES } from './priority/profile';
+import type { ProfileGuess, Schedule, Vehicle } from './types';
 
 const URL = process.env.EXPO_PUBLIC_SCHEDULE_API_URL || '/api/schedule';
 
 export type LookupResult = { schedule: Schedule; failed?: 'offline' | 'need_details' | 'unknown_vehicle' | 'unavailable' };
+
+const PART_LABELS = {
+  engine: ENGINE_CHOICES.map((o) => o.label),
+  transmission: TRANSMISSION_CHOICES.map((o) => o.label),
+  drivetrain: DRIVETRAIN_CHOICES.map((o) => o.label),
+};
+
+/** Keeps only labels the priority engine knows. */
+function profileFrom(p: unknown): ProfileGuess | undefined {
+  if (!p || typeof p !== 'object') return undefined;
+  const out: ProfileGuess = {};
+  for (const k of Object.keys(PART_LABELS) as (keyof ProfileGuess)[]) {
+    const val = (p as Record<string, unknown>)[k];
+    if (typeof val === 'string' && PART_LABELS[k].includes(val)) out[k] = val;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 
 export async function lookupSchedule(v: Vehicle): Promise<LookupResult> {
   const key = vehicleKey(v);
@@ -28,7 +46,7 @@ export async function lookupSchedule(v: Vehicle): Promise<LookupResult> {
     const json = await res.json();
     if (!Array.isArray(json.items) || !json.items.length) return { schedule: genericSchedule(key, fk), failed: 'unavailable' };
     return {
-      schedule: { version: SCHEDULE_VERSION, items: withBrakeInspection(json.items), source: 'ai', forVehicle: key, forKey: fk, clarify: json.clarify ?? undefined, confidence: json.confidence, notes: json.notes, model: json.model, fetchedAt: new Date().toISOString() },
+      schedule: { version: SCHEDULE_VERSION, items: withBrakeInspection(json.items), source: 'ai', forVehicle: key, forKey: fk, clarify: json.clarify ?? undefined, profile: profileFrom(json.profile), confidence: json.confidence, notes: json.notes, model: json.model, fetchedAt: new Date().toISOString() },
     };
   } catch {
     return { schedule: genericSchedule(key, fk), failed: 'offline' };

@@ -22,6 +22,24 @@ function everyLabel(u: Upcoming): string {
   return m % 12 ? `Every ${m} months` : `Every ${m / 12} year${m === 12 ? '' : 's'}`;
 }
 
+const dollars = (n: number) => '$' + n.toLocaleString('en-US');
+/** "Engine ($4,000–$15,000)": what skipping the service risks. */
+export const riskText = (u: Upcoming) => (u.risk ? `${u.risk.component} (${dollars(u.risk.costLow)}–${dollars(u.risk.costHigh)})` : undefined);
+
+/** Why the box picked this one, and what the plan assumed. */
+function RiskDetails({ u }: { u: Upcoming }) {
+  const r = u.risk;
+  if (!r) return null;
+  return (
+    <View style={{ gap: space(1), marginTop: space(1) }}>
+      <Body style={{ fontSize: 14 }}>Skipping it risks: <Text style={{ fontWeight: '700' }}>{riskText(u)}</Text></Body>
+      <Body muted style={{ fontSize: 13 }}>{r.message}{r.source === 'owners' && r.oemSays ? ` Manufacturer: ${r.oemSays}.` : ''}</Body>
+      {r.assumed === 'never' ? <Body style={{ fontSize: 13, color: colors.warn }}>No record of this service, so we assume it hasn’t been done since new. If it has, tap Mark done, then Done earlier.</Body> : null}
+      {r.caveat ? <Body muted style={{ fontSize: 13 }}>{r.caveat}</Body> : null}
+    </View>
+  );
+}
+
 /** The single most important line of the app: the next required service, boxed. */
 export function NextServiceBox({ u, unit, remindOn, onDone, compact }: { u: Upcoming; unit: Unit; remindOn?: string; onDone?: () => void; compact?: boolean }) {
   const [tone, label] = STATUS[u.status];
@@ -29,7 +47,7 @@ export function NextServiceBox({ u, unit, remindOn, onDone, compact }: { u: Upco
   return (
     <View style={[styles.box, compact && { padding: space(3) }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={styles.kicker}>NEXT REQUIRED SERVICE</Text>
+        <Text style={styles.kicker}>{(u.risk?.score ?? 0) > 0 ? 'DO THIS NEXT' : 'NEXT REQUIRED SERVICE'}</Text>
         <Badge tone={tone} text={label} />
       </View>
       <Text style={[styles.name, compact && { fontSize: 20 }]}>{u.item.name}</Text>
@@ -52,6 +70,8 @@ export function NextServiceBox({ u, unit, remindOn, onDone, compact }: { u: Upco
           {u.daysToGo !== undefined ? `${roughTime(u.daysToGo)} (${monthYear(u.dueDate)})` : ''}
         </Body>
       )}
+      {compact && u.risk ? <Body muted style={{ fontSize: 13 }}>Skipping it risks: {riskText(u)}</Body> : null}
+      {!compact ? <RiskDetails u={u} /> : null}
       {u.item.note && !compact ? <Body muted style={{ fontSize: 13 }}>{u.item.note}</Body> : null}
       {remindOn ? <Body muted style={{ fontSize: 12 }}>We’ll remind you around {formatDate(remindOn)}.</Body> : null}
       {onDone ? <Button title="Mark done" onPress={onDone} style={{ marginTop: space(2) }} /> : null}
@@ -65,7 +85,7 @@ export function ChecklistRow({ u, unit, onDone, last, muted }: { u: Upcoming; un
   const when = u.status === 'unknown'
     ? everyLabel(u)
     : u.dueAtMiles !== undefined && u.basis !== 'time'
-      ? `${formatMiles(u.dueAtMiles, unit)} · ${monthYear(u.dueDate)}`
+      ? [formatMiles(u.dueAtMiles, unit), monthYear(u.dueDate)].filter(Boolean).join(' · ')
       : `by ${formatDate(u.dueDate)}`;
   return (
     <View style={[styles.row, last && { borderBottomWidth: 0 }]}>
@@ -73,6 +93,9 @@ export function ChecklistRow({ u, unit, onDone, last, muted }: { u: Upcoming; un
       <View style={{ flex: 1 }}>
         <Text style={[styles.rowName, muted && { color: colors.inkMuted, fontWeight: '600' }]}>{u.item.name}</Text>
         <Text style={styles.rowWhen}>{when}</Text>
+        {u.risk && !muted ? <Text style={styles.rowRisk}>Skipping risks: {riskText(u)}</Text> : null}
+        {u.risk?.assumed === 'never' && !muted ? <Text style={[styles.rowRisk, { color: colors.warn }]}>Assumes never done · tap the circle to log it</Text> : null}
+        {u.risk?.source === 'owners' && !muted ? <View style={{ alignSelf: 'flex-start', marginTop: space(1) }}><Badge tone="muted" text="Owners & mechanics" /></View> : null}
       </View>
       {u.status === 'now' || u.status === 'soon' ? <Badge tone={tone} text={label} /> : null}
     </View>
@@ -87,5 +110,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3), borderBottomWidth: 1, borderBottomColor: colors.border },
   circle: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.inkMuted },
   rowName: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  rowRisk: { fontSize: 12, color: colors.inkMuted, marginTop: 2 },
   rowWhen: { fontSize: 13, color: colors.inkMuted, marginTop: 2, fontVariant: ['tabular-nums'] },
 });

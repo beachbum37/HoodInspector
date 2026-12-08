@@ -1,8 +1,10 @@
-// POST /api/schedule  { year, make, model }  ->  { items, confidence, notes, model }
+// POST /api/schedule  { year, make, model }  ->  { items, clarify, profile, confidence, notes, model }
 // Runs on the server (EAS Hosting) so the Anthropic API key never ships in the app.
 // Set ANTHROPIC_API_KEY as a "sensitive" EAS environment variable (see README).
 
 import Anthropic from '@anthropic-ai/sdk';
+
+import { DRIVETRAIN_CHOICES, ENGINE_CHOICES, TRANSMISSION_CHOICES } from '@/lib/priority/profile';
 
 const MODEL = 'claude-opus-5-5';
 
@@ -12,10 +14,18 @@ const ITEM_KEYS = [
   'transfer_case_fluid', 'brake_inspection', 'valve_adjustment', 'fuel_filter', 'other',
 ] as const;
 
+// The priority engine's option labels. The model picks one per part, or null when it varies by trim.
+const PARTS = {
+  engine: ENGINE_CHOICES.map((o) => o.label),
+  transmission: TRANSMISSION_CHOICES.map((o) => o.label),
+  drivetrain: DRIVETRAIN_CHOICES.map((o) => o.label),
+};
+const choice = (labels: string[]) => ({ anyOf: [{ type: 'string', enum: labels }, { type: 'null' }] });
+
 const SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['recognized', 'items', 'clarify', 'confidence', 'notes'],
+  required: ['recognized', 'items', 'clarify', 'profile', 'confidence', 'notes'],
   properties: {
     recognized: { type: 'boolean', description: 'false if this year/make/model is not a real vehicle you know' },
     items: {
@@ -46,6 +56,12 @@ const SCHEMA = {
         },
       ],
     },
+    profile: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['engine', 'transmission', 'drivetrain'],
+      properties: { engine: choice(PARTS.engine), transmission: choice(PARTS.transmission), drivetrain: choice(PARTS.drivetrain) },
+    },
     confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
     notes: { type: 'string' },
   },
@@ -60,11 +76,13 @@ Rules:
 - interval_miles and interval_months are the manufacturer's intervals. Use null when the manufacturer gives no interval of that kind.
 - Do not invent intervals. If you are not sure of this specific vehicle, give the schedule you are confident applies to its model line and engine, lower the confidence, and explain in notes.
 - Use the engine and owner's answers if given. If the REQUIRED services differ between versions of this vehicle (gas vs diesel, engine size, hybrid, 2WD vs 4WD/AWD, manual vs automatic) and the details given don't settle it, set clarify to ONE short plain-English question with 2-4 short answer options (e.g. "Gas or diesel engine?" with ["Gas", "Diesel"]), and return the items for the most common version. Otherwise clarify is null. Never ask about something already answered.
+- In "profile", pick the option that fits this vehicle's engine, transmission and drivetrain. Prefer a specific option (e.g. "Nissan/Jatco CVT") over a generic one when it applies; use the generic option ("Conventional automatic (other)", "AWD (other)") when no specific one does. Use null when it varies between versions and the details given don't settle it. Never guess.
 - If the year/make/model is not a real vehicle, set recognized to false and return no items.
 - Keep each note under 15 words. Keep notes (overall) under 40 words; mention that owners should confirm against their owner's manual.`;
 
 type Item = { key: string; name: string; interval_miles: number | null; interval_months: number | null; required: boolean; note: string };
-type Result = { recognized: boolean; items: Item[]; clarify: { question: string; options: string[] } | null; confidence: 'high' | 'medium' | 'low'; notes: string };
+type Part = keyof typeof PARTS;
+type Result = { recognized: boolean; items: Item[]; clarify: { question: string; options: string[] } | null; profile: Record<Part, string | null>; confidence: 'high' | 'medium' | 'low'; notes: string };
 
 const clean = (s: unknown, max: number) => (typeof s === 'string' ? s.trim().slice(0, max) : '');
 const okInterval = (n: unknown, max: number) => n === null || (Number.isInteger(n) && (n as number) > 0 && (n as number) <= max);
@@ -72,6 +90,8 @@ const okInterval = (n: unknown, max: number) => n === null || (Number.isInteger(
 function valid(r: Result): boolean {
   const c = r.clarify;
   if (c !== null && (typeof c?.question !== 'string' || !Array.isArray(c.options) || c.options.length < 2 || c.options.length > 4 || !c.options.every((o) => typeof o === 'string'))) return false;
+  const p = r.profile;
+  if (!p || typeof p !== 'object' || !(Object.keys(PARTS) as Part[]).every((k) => p[k] === null || PARTS[k].includes(p[k] as string))) return false;
   return typeof r.recognized === 'boolean' && Array.isArray(r.items) && r.items.length <= 30 &&
     r.items.every((i) => ITEM_KEYS.includes(i.key as (typeof ITEM_KEYS)[number]) && typeof i.name === 'string' &&
       okInterval(i.interval_miles, 300_000) && okInterval(i.interval_months, 240) && typeof i.required === 'boolean' && (i.interval_miles !== null || i.interval_months !== null));
@@ -118,6 +138,7 @@ export async function POST(request: Request) {
     return Response.json({
       items: result.items.map((i) => ({ key: i.key, name: clean(i.name, 60), intervalMiles: i.interval_miles, intervalMonths: i.interval_months, required: i.required, note: clean(i.note, 120) || undefined })),
       clarify: result.clarify ? { question: clean(result.clarify.question, 120), options: result.clarify.options.map((o) => clean(o, 40)).filter(Boolean) } : null,
+      profile: { engine: result.profile.engine ?? undefined, transmission: result.profile.transmission ?? undefined, drivetrain: result.profile.drivetrain ?? undefined },
       confidence: result.confidence,
       notes: clean(result.notes, 300),
       model: response.model,

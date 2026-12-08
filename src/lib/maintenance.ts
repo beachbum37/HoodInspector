@@ -8,7 +8,7 @@ import { annualEstimate, latestReading, toUnit, todayISO } from './mileage.ts';
 import type { ISODate, Schedule, ScheduleItem, Unit, Vehicle } from './types.ts';
 
 export const DEFAULT_MILES_PER_YEAR = 10_000;
-export const SCHEDULE_VERSION = 3; // 2: items carry `required`; 3: brake inspection at the pad interval
+export const SCHEDULE_VERSION = 4; // 2: items carry `required`; 3: brake inspection at the pad interval; 4: engine/transmission/drivetrain guess
 /** Remind this far ahead of a projected due mileage (converted to days at the driving rate). */
 export const REMIND_MILES_BEFORE = 500;
 
@@ -21,7 +21,25 @@ export type Upcoming = {
   dueDate?: ISODate;
   daysToGo?: number;
   status: DueStatus;
-  basis: 'service' | 'milestone' | 'time';
+  basis: 'service' | 'milestone' | 'time' | 'since_new';
+  /** Set for services the priority engine scores: what skipping it risks, and its ranking score. */
+  risk?: Risk;
+};
+
+export type Risk = {
+  serviceId: string; // workbook row, e.g. "S22"
+  score: number; // ranking score; 0 unless overdue or due within the window
+  expectedAvoidedLoss: number;
+  component: string; // what fails if it's skipped
+  costLow: number;
+  costHigh: number;
+  source: 'manufacturer' | 'owners'; // whose interval is used
+  message: string; // "Your manufacturer schedules this." / "Owners and mechanics recommend this sooner…"
+  oemSays?: string;
+  floor?: string | null; // "Safety" / "Slow damage"
+  /** No service on record: assumed done at routine milestones, or never done since new. */
+  assumed?: 'routine' | 'never';
+  caveat?: string;
 };
 
 /** A generic schedule for when the lookup is unavailable. Clearly labeled as generic in the UI. */
@@ -75,7 +93,7 @@ export function estimatedToday(v: Vehicle, today = todayISO()): { miles: number;
   return { miles: Math.round(last.value + (perYear * days) / 365), unit: last.unit };
 }
 
-function statusFor(milesToGo: number | undefined, daysToGo: number | undefined, perYear: number): DueStatus {
+export function statusFor(milesToGo: number | undefined, daysToGo: number | undefined, perYear: number): DueStatus {
   if (milesToGo === undefined && daysToGo === undefined) return 'unknown';
   const m = milesToGo ?? Infinity;
   const d = daysToGo ?? Infinity;

@@ -8,6 +8,7 @@ import { Body, Button, Card, Field, Row, SectionTitle } from '@/components/ui';
 import { emptyVehicle, useStore } from '@/lib/store';
 import { colors, space } from '@/lib/theme';
 import type { Vehicle } from '@/lib/types';
+import { guessFromVin } from '@/lib/priority/profile';
 import { decodeVin, isValidVin, normalizeVin } from '@/lib/vin';
 
 export default function AddVehicle() {
@@ -28,7 +29,7 @@ export default function AddVehicle() {
     setVinNote(undefined);
     const d = await decodeVin(vin);
     setDecoding(false);
-    if (d) set({ year: d.year, make: d.make, model: d.model, vin, ...(d.engine ? { engine: d.engine } : {}) });
+    if (d) set({ year: d.year, make: d.make, model: d.model, vin, vinGuess: guessFromVin(d.facts), ...(d.engine ? { engine: d.engine } : {}) });
     else setVinNote('We couldn’t look up this VIN. You can type the details instead.');
   };
 

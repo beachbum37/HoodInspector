@@ -111,7 +111,34 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
   );
 }
 
-export type Tone = 'ok' | 'warn' | 'alert' | 'info' | 'muted';
+/** A labeled choice that opens an inline list of options. */
+export function SelectField({ label, options, value, onChange, hint, placeholder = 'Choose' }: { label: string; options: string[]; value?: string; onChange: (v: string) => void; hint?: string; placeholder?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ marginBottom: space(3) }}>
+      <Text style={s.label}>{label}</Text>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((o) => !o)} style={[s.input, { flexDirection: 'row', alignItems: 'center', gap: space(2) }]}>
+        <Text style={{ flex: 1, color: value ? colors.ink : colors.inkMuted, fontSize: 16 }}>{value || placeholder}</Text>
+        <Text style={{ color: colors.inkMuted, fontSize: 14 }}>{open ? '▲' : '▼'}</Text>
+      </Pressable>
+      {open ? (
+        <View style={s.options}>
+          {options.map((o) => {
+            const on = o === value;
+            return (
+              <Pressable key={o} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => { onChange(o); setOpen(false); }} style={[s.option, on && { backgroundColor: colors.bgDeep }]}>
+                <Text style={{ color: on ? colors.primaryText : colors.ink, fontSize: 15, fontWeight: on ? '700' : '400' }}>{o}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+      {hint ? <Text style={s.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+export type Tone ='ok' | 'warn' | 'alert' | 'info' | 'muted';
 export function Badge({ text, tone }: { text: string; tone: Tone }) {
   const map = { ok: [colors.okSoft, colors.ok], warn: [colors.warnSoft, colors.warn], alert: [colors.alertSoft, colors.alert], info: [colors.infoSoft, colors.info], muted: [colors.bgDeep, colors.inkMuted] } as const;
   return (
@@ -140,5 +167,7 @@ const s = StyleSheet.create({
   input: { backgroundColor: colors.input, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, paddingHorizontal: space(3), paddingVertical: space(3), fontSize: 16, color: colors.ink, minHeight: 46, justifyContent: 'center' },
   hint: { color: colors.inkMuted, fontSize: 12, marginTop: space(1) },
   chip: { borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: space(3.5), paddingVertical: space(2) },
-  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  options: { marginTop: space(1), borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' },
+  option: { paddingHorizontal: space(3), paddingVertical: space(3), borderBottomWidth: 1, borderBottomColor: colors.border },
+  chipOn:{ backgroundColor: colors.primary, borderColor: colors.primary },
 });

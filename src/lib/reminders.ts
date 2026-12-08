@@ -5,7 +5,8 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { addDays, addMonths, daysUntil, formatDate, fromISODate } from './dates';
-import { reminderDate, requiredChecklist } from './maintenance';
+import { reminderDate } from './maintenance';
+import { maintenancePlan, remindable } from './plan';
 import { formatMiles, latestReading, MIN_DAYS_FOR_ESTIMATE, sortedReadings, vehicleName } from './mileage';
 import type { Settings } from './storage';
 import type { Vehicle } from './types';
@@ -80,7 +81,8 @@ export async function syncReminders(vehicles: Vehicle[], settings: Settings) {
   if (!settings.maintenanceReminders) return;
   for (const v of vehicles) {
     const unit = latestReading(v)?.unit ?? 'mi';
-    const upcoming = requiredChecklist(v).filter((u) => reminderDate(v, u)).slice(0, MAINTENANCE_REMINDERS_PER_VEHICLE);
+    const plan = maintenancePlan(v);
+    const upcoming = remindable({ ...plan, top: plan.top && reminderDate(v, plan.top) ? plan.top : undefined, checklist: plan.checklist.filter((u) => reminderDate(v, u)) }, MAINTENANCE_REMINDERS_PER_VEHICLE);
     for (const u of upcoming) {
       const at = fromISODate(reminderDate(v, u)!, settings.reminderHour);
       if (at.getTime() <= now) continue;
@@ -90,7 +92,7 @@ export async function syncReminders(vehicles: Vehicle[], settings: Settings) {
       await Notifications.scheduleNotificationAsync({
         content: {
           title: `${u.item.name} coming due`,
-          body: `Your ${vehicleName(v)} ${when}. This is a required service. Snap the odometer to update the estimate.`,
+          body: `Your ${vehicleName(v)} ${when}.${u.risk ? ` Skipping it risks the ${u.risk.component.toLowerCase()}.` : ' This is a required service.'} Snap the odometer to update the estimate.`,
           data: { vehicleId: v.id, kind: 'maintenance' } satisfies ReminderData,
         },
         trigger: {

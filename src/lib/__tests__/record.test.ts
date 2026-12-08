@@ -46,7 +46,7 @@ test('open recalls exclude repaired ones; recheck when details change or a week 
 });
 
 test('vehicle record lists readings, services, recalls and escapes text', () => {
-  assert.deepEqual(servicesDone(van).map((d) => d.name), ['oil change', 'Spark plugs']);
+  assert.deepEqual(servicesDone(van).map((d) => d.name), ['Engine oil & filter', 'Spark plugs']);
   const html = recordHtml({ ...van, nickname: 'Mike <3' }, { b: 'data:image/jpeg;base64,AAA' }, '2026-12-05');
   assert.match(html, /Mike &lt;3/);
   assert.match(html, /27,400 mi/);
