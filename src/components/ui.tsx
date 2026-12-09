@@ -93,20 +93,37 @@ export function DateField({ label, value, onChange, hint }: { label: string; val
   );
 }
 
-export function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: { value: T; label: string }[]; value?: T; onChange: (v: T) => void }) {
+/** Chips to pick one option. An option with `info` gets an ⓘ button that shows it below the chips. */
+export function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: { value: T; label: string; info?: string }[]; value?: T; onChange: (v: T) => void }) {
+  const [shown, setShown] = useState<T | undefined>();
+  const open = options.find((o) => o.value === shown && o.info);
   return (
     <View style={{ marginBottom: space(3) }}>
       <Text style={s.label}>{label}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
         {options.map((o) => {
           const on = o.value === value;
+          const showing = shown === o.value;
           return (
-            <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)} style={[s.chip, on && s.chipOn]}>
-              <Text style={{ color: on ? colors.onPrimary : colors.ink, fontSize: 14 }}>{o.label}</Text>
-            </Pressable>
+            <View key={o.value} style={{ flexDirection: 'row', alignItems: 'center', gap: space(1) }}>
+              <Pressable accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)} style={[s.chip, on && s.chipOn]}>
+                <Text style={{ color: on ? colors.onPrimary : colors.ink, fontSize: 14 }}>{o.label}</Text>
+              </Pressable>
+              {o.info ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={`What ${o.label} means`} accessibilityState={{ expanded: showing }} hitSlop={8}
+                  onPress={() => setShown(showing ? undefined : o.value)} style={[s.info, showing && { borderColor: colors.primary }]}>
+                  <Text style={{ color: showing ? colors.primaryText : colors.inkMuted, fontSize: 13, fontWeight: '700', fontStyle: 'italic', fontFamily: fonts.serif }}>i</Text>
+                </Pressable>
+              ) : null}
+            </View>
           );
         })}
       </View>
+      {open ? (
+        <View style={s.infoBox}>
+          <Text style={{ color: colors.ink, fontSize: 13, lineHeight: 19 }}><Text style={{ fontWeight: '700' }}>{open.label}: </Text>{open.info}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -169,5 +186,7 @@ const s = StyleSheet.create({
   chip: { borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: space(3.5), paddingVertical: space(2) },
   options: { marginTop: space(1), borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' },
   option: { paddingHorizontal: space(3), paddingVertical: space(3), borderBottomWidth: 1, borderBottomColor: colors.border },
+  info: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  infoBox: { marginTop: space(2), backgroundColor: colors.bgDeep, borderRadius: radius.sm, padding: space(3) },
   chipOn:{ backgroundColor: colors.primary, borderColor: colors.primary },
 });

@@ -44,6 +44,7 @@ export function effectiveProfile(v: Vehicle): Required<Pick<VehicleProfile, 'sal
 }
 
 /** Questions still open: unanswered driving questions, and parts that are only guessed or unknown. */
+/** `salt` is asked once for the app (Settings.saltedRoads) and copied onto every vehicle. */
 export function openQuestions(v: Vehicle): { unanswered: (Field | 'usage' | 'salt')[]; unconfirmed: Field[] } {
   const p = v.profile ?? {};
   const unanswered: (Field | 'usage' | 'salt')[] = [];

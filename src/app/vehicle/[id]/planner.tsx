@@ -134,8 +134,8 @@ export default function Planner() {
             </Body>
             {v.schedule.notes ? <Body muted style={{ fontSize: 13 }}>{v.schedule.notes}</Body> : null}
             <Body muted style={{ fontSize: 13 }}>
-              Services that prevent costly failures come from a priority engine: the chance of failure if skipped, times the repair cost, for {[profile.engine, profile.transmission, profile.drivetrain].filter(Boolean).join(' · ') || 'your vehicle'}, {profile.usage.replace(/ \(.*\)$/, '').toLowerCase()} driving{profile.salt ? ', salted roads' : ''}.
-              {plan?.mbiClass ? ` Repair-cost class ${plan.mbiClass} of 15 (from a filed extended-warranty rate table).` : ''} Failure chances are estimates, not measurements.
+              Services that prevent costly failures are ranked by what’s most likely to go wrong, and most expensive, if you skip them. Based on {[profile.engine, profile.transmission, profile.drivetrain].filter(Boolean).join(' · ') || 'your vehicle'}, {profile.usage.replace(/ \(.*\)$/, '').toLowerCase()} driving{profile.salt ? ', salted roads' : ''}.
+              {' '}These are estimates, not guarantees.
             </Body>
             <Button variant="ghost" title="Edit driving and drivetrain" onPress={() => router.push(`/vehicle/${v.id}/profile`)} />
             {failed ? <Body style={{ fontSize: 13, color: colors.warn }}>{failed}</Body> : null}

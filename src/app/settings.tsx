@@ -12,7 +12,7 @@ const HOURS = [8, 9, 12, 18].map((h) => ({ value: String(h), label: h === 12 ? '
 const EVERY = [1, 3, 6].map((m) => ({ value: String(m), label: m === 1 ? 'Monthly' : `Every ${m} months` }));
 
 export default function Settings() {
-  const { settings, updateSettings, wipeEverything, resyncReminders, vehicles } = useStore();
+  const { settings, updateSettings, setSaltedRoads, wipeEverything, resyncReminders, vehicles } = useStore();
 
   const toggleLock = async (on: boolean) => {
     if (on) {
@@ -46,6 +46,11 @@ export default function Settings() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: space(4), paddingBottom: space(12) }}>
+      <Card>
+        <SectionTitle>Where you drive</SectionTitle>
+        <Segmented label="Roads salted in winter" value={settings.saltedRoads === undefined ? undefined : settings.saltedRoads ? 'yes' : 'no'} onChange={(a) => setSaltedRoads(a === 'yes')} options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} />
+        <Body muted style={{ fontSize: 13 }}>Applies to all your vehicles. Salt adds brake caliper care to the plan.</Body>
+      </Card>
       <Card>
         <SectionTitle>Reminders</SectionTitle>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space(1) }}>

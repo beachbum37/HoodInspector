@@ -13,14 +13,24 @@ import { useStore } from '@/lib/store';
 import { colors, fonts, space } from '@/lib/theme';
 
 const labels = (o: { label: string }[]) => [...o.map((x) => x.label), NOT_SURE];
-const USAGE = USAGE_CHOICES.map((u) => ({ value: u, label: u.replace(/ \(.*\)$/, '') }));
+const USAGE_INFO: Record<string, string> = {
+  Normal: 'Mostly longer drives at steady speeds in mild weather. This is what the manufacturer’s standard schedule assumes.',
+  Severe: 'Mostly short trips (under about 10 miles), stop-and-go traffic, towing, dusty roads, or very hot or cold weather. Most drivers fit here.',
+  'Rideshare / delivery': 'Driving for work: long hours, lots of idling and stops. Uses the same shorter intervals as severe.',
+};
+const USAGE = USAGE_CHOICES.map((u) => {
+  const label = u.replace(/ \(.*\)$/, '');
+  return { value: u, label, info: USAGE_INFO[label] };
+});
 
 export default function ProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { getVehicle, upsertVehicle } = useStore();
+  const { getVehicle, upsertVehicle, settings, setSaltedRoads } = useStore();
   const v = getVehicle(id);
   const eff = v ? effectiveProfile(v) : undefined;
   const [usage, setUsage] = useState(v?.profile?.usage);
+  // Asked once for the whole app; afterwards it's changed in Settings.
+  const askSalt = settings.saltedRoads === undefined;
   const [salt, setSalt] = useState<'yes' | 'no' | undefined>(v?.profile?.salt === undefined ? undefined : v.profile.salt ? 'yes' : 'no');
   const [engine, setEngine] = useState(v?.profile?.engine ?? eff?.engine);
   const [transmission, setTransmission] = useState(v?.profile?.transmission ?? eff?.transmission);
@@ -31,7 +41,9 @@ export default function ProfileScreen() {
     !v.profile?.[f] && eff.guessed.includes(f) ? 'Our best guess from your vehicle details. Change it if it’s wrong.' : undefined;
 
   const save = async () => {
-    await upsertVehicle({ ...v, profile: { ...v.profile, usage, salt: salt === undefined ? undefined : salt === 'yes', engine, transmission, drivetrain } });
+    const edited = { ...v, profile: { ...v.profile, usage, engine, transmission, drivetrain } };
+    if (askSalt && salt) await setSaltedRoads(salt === 'yes', edited);
+    else await upsertVehicle(edited);
     router.back();
   };
 
@@ -42,10 +54,9 @@ export default function ProfileScreen() {
       <Body muted style={{ marginBottom: space(5) }}>These answers decide which services protect your engine, transmission and brakes, and how often.</Body>
 
       <Segmented label="How it’s driven" options={USAGE} value={usage} onChange={setUsage} />
-      <Body muted style={{ fontSize: 13, marginTop: -space(1), marginBottom: space(4) }}>
-        Severe means mostly short trips, towing, extreme heat or stop-and-go traffic. Most drivers count as severe; the manufacturer’s “normal” schedule assumes long, easy drives.
-      </Body>
-      <Segmented label="Are roads salted where you drive in winter?" options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} value={salt} onChange={setSalt} />
+      {askSalt ? (
+        <Segmented label="Are roads salted where you drive in winter?" options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} value={salt} onChange={setSalt} />
+      ) : null}
 
       <Card style={{ marginTop: space(2) }}>
         <SelectField label="Engine" options={labels(ENGINE_CHOICES)} value={engine} onChange={setEngine} hint={guessHint('engine')} />

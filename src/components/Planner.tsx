@@ -16,15 +16,19 @@ export const STATUS: Record<DueStatus, [Tone, string]> = {
 
 const monthYear = (iso?: string) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '');
 
+/** Never logged and already past its first interval: say so plainly rather than "52,000 mi past due". */
+const noRecordOverdue = (u: Upcoming) => u.risk?.assumed === 'never' && ((u.milesToGo ?? 1) <= 0 || (u.daysToGo ?? 1) <= 0);
+/** "every 30,000 mi" or "every 2 years". */
+const intervalLabel = (u: Upcoming, unit: Unit) => (u.item.intervalMiles ? `every ${formatMiles(u.item.intervalMiles, unit)}` : everyLabel(u).toLowerCase());
+
 function everyLabel(u: Upcoming): string {
   const m = u.item.intervalMonths;
   if (!m) return 'Periodic';
   return m % 12 ? `Every ${m} months` : `Every ${m / 12} year${m === 12 ? '' : 's'}`;
 }
 
-const dollars = (n: number) => '$' + n.toLocaleString('en-US');
-/** "Engine ($4,000–$15,000)": what skipping the service risks. */
-export const riskText = (u: Upcoming) => (u.risk ? `${u.risk.component} (${dollars(u.risk.costLow)}–${dollars(u.risk.costHigh)})` : undefined);
+/** What skipping the service risks, e.g. "Gasoline engine (lubrication failure)". Costs stay internal: they rank, they aren't shown. */
+export const riskText = (u: Upcoming) => u.risk?.component;
 
 /** Why the box picked this one, and what the plan assumed. */
 function RiskDetails({ u }: { u: Upcoming }) {
@@ -34,7 +38,7 @@ function RiskDetails({ u }: { u: Upcoming }) {
     <View style={{ gap: space(1), marginTop: space(1) }}>
       <Body style={{ fontSize: 14 }}>Skipping it risks: <Text style={{ fontWeight: '700' }}>{riskText(u)}</Text></Body>
       <Body muted style={{ fontSize: 13 }}>{r.message}{r.source === 'owners' && r.oemSays ? ` Manufacturer: ${r.oemSays}.` : ''}</Body>
-      {r.assumed === 'never' ? <Body style={{ fontSize: 13, color: colors.warn }}>No record of this service, so we assume it hasn’t been done since new. If it has, tap Mark done, then Done earlier.</Body> : null}
+      {r.assumed === 'never' ? <Body style={{ fontSize: 13, color: colors.warn }}>Done before? Tap Mark done, then Done earlier, and we’ll count from then.</Body> : null}
       {r.caveat ? <Body muted style={{ fontSize: 13 }}>{r.caveat}</Body> : null}
     </View>
   );
@@ -51,7 +55,9 @@ export function NextServiceBox({ u, unit, remindOn, onDone, compact }: { u: Upco
         <Badge tone={tone} text={label} />
       </View>
       <Text style={[styles.name, compact && { fontSize: 20 }]}>{u.item.name}</Text>
-      {u.dueAtMiles !== undefined && u.basis !== 'time' ? (
+      {noRecordOverdue(u) ? (
+        <Text style={[styles.at, compact && { fontSize: 18 }]}>{intervalLabel(u, unit)}</Text>
+      ) : u.dueAtMiles !== undefined && u.basis !== 'time' ? (
         <Text style={[styles.at, compact && { fontSize: 18 }]}>at {formatMiles(u.dueAtMiles, unit)}</Text>
       ) : u.dueDate ? (
         <Text style={[styles.at, compact && { fontSize: 18 }]}>by {formatDate(u.dueDate)}</Text>
@@ -60,6 +66,8 @@ export function NextServiceBox({ u, unit, remindOn, onDone, compact }: { u: Upco
       )}
       {u.status === 'unknown' ? (
         <Body muted style={{ fontSize: 13 }}>Mark it done when it’s serviced and we’ll count from there.</Body>
+      ) : noRecordOverdue(u) ? (
+        <Body style={{ color: colors.warn, fontSize: 14 }}>No record it’s been done since new</Body>
       ) : overdue ? (
         <Body style={{ color: colors.alert, fontSize: 14 }}>
           {u.milesToGo !== undefined && u.milesToGo <= 0 ? `About ${formatMiles(-u.milesToGo, unit)} past due` : `Past due since ${formatDate(u.dueDate)}`}
@@ -84,6 +92,8 @@ export function ChecklistRow({ u, unit, onDone, last, muted }: { u: Upcoming; un
   const [tone, label] = STATUS[u.status];
   const when = u.status === 'unknown'
     ? everyLabel(u)
+    : noRecordOverdue(u)
+      ? `No record since new · ${intervalLabel(u, unit)}`
     : u.dueAtMiles !== undefined && u.basis !== 'time'
       ? [formatMiles(u.dueAtMiles, unit), monthYear(u.dueDate)].filter(Boolean).join(' · ')
       : `by ${formatDate(u.dueDate)}`;
@@ -94,7 +104,7 @@ export function ChecklistRow({ u, unit, onDone, last, muted }: { u: Upcoming; un
         <Text style={[styles.rowName, muted && { color: colors.inkMuted, fontWeight: '600' }]}>{u.item.name}</Text>
         <Text style={styles.rowWhen}>{when}</Text>
         {u.risk && !muted ? <Text style={styles.rowRisk}>Skipping risks: {riskText(u)}</Text> : null}
-        {u.risk?.assumed === 'never' && !muted ? <Text style={[styles.rowRisk, { color: colors.warn }]}>Assumes never done · tap the circle to log it</Text> : null}
+        {u.risk?.assumed === 'never' && !muted ? <Text style={[styles.rowRisk, { color: colors.warn }]}>Done before? Tap the circle to log it</Text> : null}
         {u.risk?.source === 'owners' && !muted ? <View style={{ alignSelf: 'flex-start', marginTop: space(1) }}><Badge tone="muted" text="Owners & mechanics" /></View> : null}
       </View>
       {u.status === 'now' || u.status === 'soon' ? <Badge tone={tone} text={label} /> : null}

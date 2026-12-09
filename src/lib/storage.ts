@@ -10,6 +10,8 @@ export type Settings = {
   reminderHour: number; // local hour reminders fire
   reminderMonths: number; // ask for a new reading this long after the last one
   maintenanceReminders: boolean; // remind before each required service's projected date
+  /** Roads salted in winter where the owner drives. Asked once, applies to every vehicle. */
+  saltedRoads?: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = { biometricLock: false, reminderHour: 9, reminderMonths: 3, maintenanceReminders: true };
