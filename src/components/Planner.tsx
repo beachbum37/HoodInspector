@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Badge, Body, Button, type Tone } from '@/components/ui';
+import { Badge, Body, Button, InfoBox, InfoButton, type Tone } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
 import { roughTime, type DueStatus, type Upcoming } from '@/lib/maintenance';
 import { formatMiles } from '@/lib/mileage';
@@ -30,16 +31,24 @@ function everyLabel(u: Upcoming): string {
 /** What skipping the service risks, e.g. "Gasoline engine (lubrication failure)". Costs stay internal: they rank, they aren't shown. */
 export const riskText = (u: Upcoming) => u.risk?.component;
 
-/** Why the box picked this one, and what the plan assumed. */
+/** What skipping it risks, with the why (source, manufacturer's wording, notes) behind an ⓘ. */
 function RiskDetails({ u }: { u: Upcoming }) {
+  const [open, setOpen] = useState(false);
   const r = u.risk;
-  if (!r) return null;
+  const why = [
+    r && `${r.message}${r.source === 'owners' && r.oemSays ? ` Manufacturer: ${r.oemSays}.` : ''}`,
+    u.item.note,
+    r?.caveat,
+  ].filter((t): t is string => !!t);
+  if (!r && !why.length) return null;
   return (
     <View style={{ gap: space(1), marginTop: space(1) }}>
-      <Body style={{ fontSize: 14 }}>Skipping it risks: <Text style={{ fontWeight: '700' }}>{riskText(u)}</Text></Body>
-      <Body muted style={{ fontSize: 13 }}>{r.message}{r.source === 'owners' && r.oemSays ? ` Manufacturer: ${r.oemSays}.` : ''}</Body>
-      {r.assumed === 'never' ? <Body style={{ fontSize: 13, color: colors.warn }}>Done before? Tap Mark done, then Done earlier, and we’ll count from then.</Body> : null}
-      {r.caveat ? <Body muted style={{ fontSize: 13 }}>{r.caveat}</Body> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+        <Body style={{ fontSize: 14, flexShrink: 1 }}>{r ? <>Skipping it risks: <Text style={{ fontWeight: '700' }}>{riskText(u)}</Text></> : 'About this service'}</Body>
+        {why.length ? <InfoButton open={open} label="Why this service" onPress={() => setOpen((o) => !o)} /> : null}
+      </View>
+      {open ? <InfoBox>{why.map((t) => <Body key={t} style={{ fontSize: 13, lineHeight: 19 }}>{t}</Body>)}</InfoBox> : null}
+      {r?.assumed === 'never' ? <Body style={{ fontSize: 13, color: colors.warn }}>Done before? Tap Mark done, then Done earlier, and we’ll count from then.</Body> : null}
     </View>
   );
 }
@@ -80,7 +89,6 @@ export function NextServiceBox({ u, unit, remindOn, onDone, compact }: { u: Upco
       )}
       {compact && u.risk ? <Body muted style={{ fontSize: 13 }}>Skipping it risks: {riskText(u)}</Body> : null}
       {!compact ? <RiskDetails u={u} /> : null}
-      {u.item.note && !compact ? <Body muted style={{ fontSize: 13 }}>{u.item.note}</Body> : null}
       {remindOn ? <Body muted style={{ fontSize: 12 }}>We’ll remind you around {formatDate(remindOn)}.</Body> : null}
       {onDone ? <Button title="Mark done" onPress={onDone} style={{ marginTop: space(2) }} /> : null}
     </View>

@@ -30,29 +30,32 @@ export function brakeScheduleFor(make: string): string {
 
 type Field = 'engine' | 'transmission' | 'drivetrain';
 
-/** Owner answer, else the schedule lookup's guess, else the VIN's. NOT_SURE counts as unknown. */
+/** Owner correction, else the schedule lookup's estimate, else the VIN's, else what the make and engine field imply. NOT_SURE counts as unknown. */
 export function effectiveProfile(v: Vehicle): Required<Pick<VehicleProfile, 'salt'>> & ProfileGuess & { usage: string; guessed: Field[] } {
   const guessed: Field[] = [];
   const pick = (f: Field) => {
     const own = v.profile?.[f];
     if (own) return own === NOT_SURE ? undefined : own;
-    const g = v.schedule?.profile?.[f] ?? v.vinGuess?.[f];
+    const g = v.schedule?.profile?.[f] ?? v.vinGuess?.[f] ?? fromDetails(v)[f];
     if (g) guessed.push(f);
     return g;
   };
   return { engine: pick('engine'), transmission: pick('transmission'), drivetrain: pick('drivetrain'), usage: v.profile?.usage ?? 'Normal', salt: v.profile?.salt ?? false, guessed };
 }
 
-/** Questions still open: unanswered driving questions, and parts that are only guessed or unknown. */
-/** `salt` is asked once for the app (Settings.saltedRoads) and copied onto every vehicle. */
-export function openQuestions(v: Vehicle): { unanswered: (Field | 'usage' | 'salt')[]; unconfirmed: Field[] } {
-  const p = v.profile ?? {};
-  const unanswered: (Field | 'usage' | 'salt')[] = [];
-  if (!p.usage) unanswered.push('usage');
-  if (p.salt === undefined) unanswered.push('salt');
-  const eff = effectiveProfile(v);
-  for (const f of ['engine', 'transmission', 'drivetrain'] as Field[]) if (!p[f] && !eff[f]) unanswered.push(f);
-  return { unanswered, unconfirmed: eff.guessed };
+/**
+ * The only questions the owner is asked: how and where they drive. Both are asked once for the
+ * app (Settings) and copied onto every vehicle. Engine, transmission and drivetrain are estimated.
+ */
+export function openQuestions(answers: { usage?: string; saltedRoads?: boolean }): ('usage' | 'salt')[] {
+  return [...(answers.usage ? [] : ['usage' as const]), ...(answers.saltedRoads === undefined ? ['salt' as const] : [])];
+}
+
+/** Last resort: what the year, make, model and the engine field ("Gas 2.5L 4-cyl", "Diesel") imply. */
+function fromDetails(v: Vehicle): ProfileGuess {
+  const e = v.engine ?? '';
+  const fuel = /diesel/i.test(e) ? 'Diesel' : /electric|\bEV\b/i.test(e) ? 'Electric' : /hybrid/i.test(e) ? 'Gasoline' : e ? 'Gasoline' : undefined;
+  return guessFromVin({ make: v.make, model: v.model, year: v.year, fuel, electrification: /hybrid/i.test(e) ? 'HEV' : undefined, cylinders: /(\d)-?cyl/i.exec(e)?.[1], turbo: /turbo/i.test(e) ? 'Yes' : undefined });
 }
 
 // --- MBI class (Assurant filing): matched by make and model name; ambiguous matches give none. ---

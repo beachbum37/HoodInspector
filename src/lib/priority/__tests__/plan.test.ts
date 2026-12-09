@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { maintenancePlan } from '../../plan.ts';
-import { brakeScheduleFor, guessFromVin, mbiClassFor, openQuestions } from '../profile.ts';
+import { brakeScheduleFor, effectiveProfile, guessFromVin, mbiClassFor, openQuestions } from '../profile.ts';
 import type { Vehicle } from '../../types.ts';
 
 // Mike: 2021 Sprinter, gas turbo, automatic, RWD. The schedule stands in for a manufacturer lookup.
@@ -63,14 +63,20 @@ test('the boxed item is the highest-scoring service that is due; a service recor
   assert.notEqual(both.top?.item.key, 'brake_fluid');
 });
 
-test('unknown transmission and drivetrain add no rows; questions stay open', () => {
-  const unknown = { ...mike, profile: { usage: 'Normal' } };
+test('unknown transmission and drivetrain add no rows; only driving is asked', () => {
+  const unknown = { ...mike, schedule: { ...mike.schedule!, profile: undefined }, profile: { usage: 'Normal' } };
   const p = maintenancePlan(unknown, TODAY);
   assert.equal(p.checklist.find((u) => u.item.key === 'transmission_fluid'), undefined);
-  assert.deepEqual(openQuestions(unknown).unanswered, ['salt', 'engine', 'transmission', 'drivetrain']);
+  assert.deepEqual(openQuestions({}), ['usage', 'salt']);
+  assert.deepEqual(openQuestions({ usage: 'Normal', saltedRoads: false }), []);
   const guessed = { ...unknown, vinGuess: { transmission: 'Conventional automatic (other)' } };
-  assert.deepEqual(openQuestions(guessed).unconfirmed, ['transmission']);
   assert.ok(maintenancePlan(guessed, TODAY).checklist.find((u) => u.item.key === 'transmission_fluid'));
+});
+
+test('estimates from the make and engine field when nothing else is known', () => {
+  const tacoma = { ...mike, make: 'Toyota', model: 'Tacoma', engine: 'Diesel', schedule: { ...mike.schedule!, profile: undefined }, profile: {} };
+  assert.equal(effectiveProfile(tacoma).engine, 'Light-duty diesel');
+  assert.equal(effectiveProfile({ ...tacoma, engine: 'Gas 3.5L 6-cyl' }).engine, 'Toyota/Lexus gas (non-hybrid)');
 });
 
 test('brake schedule by make, MBI class by make and model', () => {

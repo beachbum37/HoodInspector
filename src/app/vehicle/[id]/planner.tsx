@@ -7,7 +7,7 @@ import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native';
 
 import { ClarifyCard } from '@/components/ClarifyCard';
 import { ChecklistRow, NextServiceBox } from '@/components/Planner';
-import { ProfileCard } from '@/components/ProfileCard';
+import { DrivingCard } from '@/components/DrivingCard';
 import { RecallsCard } from '@/components/RecallsCard';
 import { TiresCard } from '@/components/TiresCard';
 import { Badge, Body, Button, Card, SectionTitle } from '@/components/ui';
@@ -97,7 +97,7 @@ export default function Planner() {
       ) : (
         <>
           <ClarifyCard v={v} looking={looking} />
-          <ProfileCard v={v} />
+          <DrivingCard />
           {top ? (
             <NextServiceBox u={top} unit={last.unit} remindOn={settings.maintenanceReminders ? reminderDate(v, top) : undefined} onDone={() => markDone(top)} />
           ) : (
@@ -137,7 +137,8 @@ export default function Planner() {
               Services that prevent costly failures are ranked by what’s most likely to go wrong, and most expensive, if you skip them. Based on {[profile.engine, profile.transmission, profile.drivetrain].filter(Boolean).join(' · ') || 'your vehicle'}, {profile.usage.replace(/ \(.*\)$/, '').toLowerCase()} driving{profile.salt ? ', salted roads' : ''}.
               {' '}These are estimates, not guarantees.
             </Body>
-            <Button variant="ghost" title="Edit driving and drivetrain" onPress={() => router.push(`/vehicle/${v.id}/profile`)} />
+            <Button variant="ghost" title="Change how you drive" onPress={() => router.push('/settings')} />
+            <Button variant="ghost" title="Correct engine or drivetrain" onPress={() => router.push(`/vehicle/${v.id}/profile`)} />
             {failed ? <Body style={{ fontSize: 13, color: colors.warn }}>{failed}</Body> : null}
             {suggested.length > 0 && (
               <Button variant="ghost" title={showSuggested ? 'Hide suggested services' : `Show ${suggested.length} suggested service${suggested.length === 1 ? '' : 's'} (not required)`} onPress={() => setShowSuggested((s) => !s)} />

@@ -74,7 +74,7 @@ function AppStack() {
       <Stack.Screen name="vehicle/[id]/planner" options={{ title: 'Maintenance planner' }} />
       <Stack.Screen name="vehicle/[id]/reading" options={{ title: 'Log mileage', presentation: 'modal' }} />
       <Stack.Screen name="vehicle/[id]/tires" options={{ title: 'Add tires', presentation: 'modal' }} />
-      <Stack.Screen name="vehicle/[id]/profile" options={{ title: 'About your vehicle', presentation: 'modal' }} />
+      <Stack.Screen name="vehicle/[id]/profile" options={{ title: 'Vehicle details', presentation: 'modal' }} />
       <Stack.Screen name="vehicle/[id]/service" options={{ title: 'Done earlier', presentation: 'modal' }} />
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
       <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />

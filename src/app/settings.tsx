@@ -5,14 +5,21 @@ import { Alert, Linking, ScrollView, Switch, View } from 'react-native';
 
 import { Body, Button, Card, SectionTitle, Segmented } from '@/components/ui';
 import { ensurePermission } from '@/lib/reminders';
+import { USAGE_CHOICES } from '@/lib/priority/profile';
 import { useStore } from '@/lib/store';
 import { colors, space } from '@/lib/theme';
 
 const HOURS = [8, 9, 12, 18].map((h) => ({ value: String(h), label: h === 12 ? 'Noon' : h < 12 ? `${h} AM` : `${h - 12} PM` }));
 const EVERY = [1, 3, 6].map((m) => ({ value: String(m), label: m === 1 ? 'Monthly' : `Every ${m} months` }));
 
+// Three chips on one line; only Severe needs explaining.
+const USAGE = USAGE_CHOICES.map((value) => {
+  const label = value.startsWith('Severe') ? 'Severe' : value.startsWith('Rideshare') ? 'Rideshare' : value;
+  return { value, label, info: label === 'Severe' ? 'Mostly short trips (under about 10 miles), stop-and-go traffic, towing, dusty roads, or very hot or cold weather. Most drivers fit here, even though the manufacturer’s standard schedule assumes normal driving.' : undefined };
+});
+
 export default function Settings() {
-  const { settings, updateSettings, setSaltedRoads, wipeEverything, resyncReminders, vehicles } = useStore();
+  const { settings, updateSettings, setDriving, wipeEverything, resyncReminders, vehicles } = useStore();
 
   const toggleLock = async (on: boolean) => {
     if (on) {
@@ -47,9 +54,10 @@ export default function Settings() {
   return (
     <ScrollView contentContainerStyle={{ padding: space(4), paddingBottom: space(12) }}>
       <Card>
-        <SectionTitle>Where you drive</SectionTitle>
-        <Segmented label="Roads salted in winter" value={settings.saltedRoads === undefined ? undefined : settings.saltedRoads ? 'yes' : 'no'} onChange={(a) => setSaltedRoads(a === 'yes')} options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} />
-        <Body muted style={{ fontSize: 13 }}>Applies to all your vehicles. Salt adds brake caliper care to the plan.</Body>
+        <SectionTitle>Your driving</SectionTitle>
+        <Segmented label="How you drive" value={settings.usage} onChange={(usage) => setDriving({ usage })} options={USAGE} />
+        <Segmented label="Roads salted in winter" value={settings.saltedRoads === undefined ? undefined : settings.saltedRoads ? 'yes' : 'no'} onChange={(a) => setDriving({ salt: a === 'yes' })} options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} />
+        <Body muted style={{ fontSize: 13 }}>Applies to all your vehicles. Anything but Normal shortens some intervals; salt adds brake caliper care.</Body>
       </Card>
       <Card>
         <SectionTitle>Reminders</SectionTitle>

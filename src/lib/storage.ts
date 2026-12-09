@@ -12,6 +12,8 @@ export type Settings = {
   maintenanceReminders: boolean; // remind before each required service's projected date
   /** Roads salted in winter where the owner drives. Asked once, applies to every vehicle. */
   saltedRoads?: boolean;
+  /** How the owner drives: "Normal", "Severe (...)" or "Rideshare / delivery". Asked once, applies to every vehicle. */
+  usage?: string;
 };
 
 export const DEFAULT_SETTINGS: Settings = { biometricLock: false, reminderHour: 9, reminderMonths: 3, maintenanceReminders: true };
