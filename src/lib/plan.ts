@@ -26,6 +26,14 @@ export const GROUP_KEY: Record<string, string> = {
 };
 export const serviceKey = (rule: ServiceRule) => GROUP_KEY[rule.group] ?? rule.group.toLowerCase();
 
+/** Plain names by the part serviced; the workbook's names ("Nissan/Jatco CVT fluid drain-and-fill") are too specific for a checklist. */
+const PLAIN_NAME: Record<string, string> = {
+  OIL: 'Oil change', OILCHK: 'Oil level check', COOLANT: 'Coolant', INVCOOL: 'Hybrid inverter coolant', HVFAN: 'Hybrid battery fan cleaning',
+  VALVE: 'Valve adjustment', ATF: 'Transmission fluid', EVGEAR: 'Drive unit fluid check', EVGEAR2: 'Drive unit fluid', DIFF: 'Differential fluid',
+  HALDEX: 'AWD coupling fluid', ROT: 'Tire rotation', BF: 'Brake fluid', CAL: 'Brake caliper service', FUELADD: 'Fuel additive',
+};
+export const plainName = (rule: ServiceRule) => PLAIN_NAME[rule.group] ?? rule.name;
+
 /** Services at or under this many miles (or the time equivalent) are treated as routine. */
 export const ROUTINE_MAX_MILES = 15_000;
 const HIGH_MILEAGE = 100_000;
@@ -113,7 +121,7 @@ export function maintenancePlan(v: Vehicle, today = todayISO()): Plan {
       : r.rule.group === 'BF' ? 'A test strip or color check isn’t a change. Mark it done only when the fluid was replaced.' : undefined;
     return {
       item: {
-        key, name: match?.item.name ?? r.rule.name, intervalMiles: r.intervalMiles ?? null, intervalMonths: r.intervalMonths ?? null, required: true,
+        key, name: match?.item.name ?? plainName(r.rule), intervalMiles: r.intervalMiles ?? null, intervalMonths: r.intervalMonths ?? null, required: true,
         note: manufacturer ? (match?.item.note ?? ownerNote(r.rule.note)) : ownerNote(r.rule.note),
       },
       dueAtMiles: r.dueAtMiles !== undefined ? Math.round(toUnit(r.dueAtMiles, 'mi', unit)) : undefined,
@@ -123,7 +131,7 @@ export function maintenancePlan(v: Vehicle, today = todayISO()): Plan {
       status: statusFor(milesToGo, r.daysLeft, perYear),
       basis: recorded ? 'service' : r.intervalMiles === undefined ? 'time' : assumption === 'routine' ? 'milestone' : 'since_new',
       risk: {
-        serviceId: r.rule.id, score: r.score, expectedAvoidedLoss: r.expectedAvoidedLoss, component: r.component.name,
+        serviceId: r.rule.id, service: r.rule.name, score: r.score, expectedAvoidedLoss: r.expectedAvoidedLoss, component: r.component.name,
         costLow: r.component.costLow, costHigh: r.component.costHigh, source: manufacturer ? 'manufacturer' : 'owners',
         message: manufacturer ? 'Your manufacturer schedules this.' : r.message, oemSays: r.rule.oemSays ?? undefined, floor: r.rule.floor,
         assumed: assumption, caveat,

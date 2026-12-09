@@ -28,6 +28,7 @@ export type Upcoming = {
 
 export type Risk = {
   serviceId: string; // workbook row, e.g. "S22"
+  service: string; // the workbook's specific name, e.g. "Nissan/Jatco CVT fluid drain-and-fill"
   score: number; // ranking score; 0 unless overdue or due within the window
   expectedAvoidedLoss: number;
   component: string; // what fails if it's skipped

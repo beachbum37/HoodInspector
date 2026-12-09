@@ -21,6 +21,7 @@ const monthYear = (iso?: string) => (iso ? new Date(`${iso}T12:00:00`).toLocaleD
 const noRecordOverdue = (u: Upcoming) => u.risk?.assumed === 'never' && ((u.milesToGo ?? 1) <= 0 || (u.daysToGo ?? 1) <= 0);
 /** "every 30,000 mi" or "every 2 years". */
 const intervalLabel = (u: Upcoming, unit: Unit) => (u.item.intervalMiles ? `every ${formatMiles(u.item.intervalMiles, unit)}` : everyLabel(u).toLowerCase());
+const capitalized = (t: string) => t[0].toUpperCase() + t.slice(1);
 
 function everyLabel(u: Upcoming): string {
   const m = u.item.intervalMonths;
@@ -36,6 +37,7 @@ function RiskDetails({ u }: { u: Upcoming }) {
   const [open, setOpen] = useState(false);
   const r = u.risk;
   const why = [
+    r && r.service !== u.item.name ? r.service : undefined,
     r && `${r.message}${r.source === 'owners' && r.oemSays ? ` Manufacturer: ${r.oemSays}.` : ''}`,
     u.item.note,
     r?.caveat,
@@ -64,7 +66,7 @@ export function NextServiceBox({ u, unit, onDone, compact }: { u: Upcoming; unit
       </View>
       <Text style={[styles.name, compact && { fontSize: 20 }]}>{u.item.name}</Text>
       {noRecordOverdue(u) ? (
-        <Text style={[styles.at, compact && { fontSize: 18 }]}>{intervalLabel(u, unit)}</Text>
+        <Text style={[styles.at, compact && { fontSize: 18 }]}>{capitalized(intervalLabel(u, unit))}</Text>
       ) : u.dueAtMiles !== undefined && u.basis !== 'time' ? (
         <Text style={[styles.at, compact && { fontSize: 18 }]}>at {formatMiles(u.dueAtMiles, unit)}</Text>
       ) : u.dueDate ? (

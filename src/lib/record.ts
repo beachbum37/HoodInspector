@@ -5,7 +5,7 @@ import { formatDate } from './dates.ts';
 import { recallStatus } from './recallData.ts';
 import { tireHistory, WHICH_LABEL } from './tires.ts';
 import { annualEstimate, formatMiles, sortedReadings, todayISO, vehicleName } from './mileage.ts';
-import { serviceKey } from './plan.ts';
+import { plainName, serviceKey } from './plan.ts';
 import { SERVICES } from './priority/rules.ts';
 import type { Vehicle } from './types.ts';
 
@@ -16,7 +16,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 /** Services marked done, newest first, named from the schedule (or the priority engine) when it has the item. */
 export function servicesDone(v: Vehicle) {
-  const names = new Map([...[...SERVICES].reverse().map((r) => [serviceKey(r), r.name] as const), ...(v.schedule?.items ?? []).map((i) => [i.key, i.name] as const)]);
+  const names = new Map([...SERVICES.map((r) => [serviceKey(r), plainName(r)] as const), ...(v.schedule?.items ?? []).map((i) => [i.key, i.name] as const)]);
   return Object.entries(v.serviced ?? {})
     .map(([key, d]) => ({ name: names.get(key) ?? key.replace(/_/g, ' '), ...d }))
     .sort((a, b) => b.date.localeCompare(a.date));
