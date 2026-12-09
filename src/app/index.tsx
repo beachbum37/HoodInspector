@@ -7,7 +7,6 @@ import { ChecklistRow, NextServiceBox } from '@/components/Planner';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Body, Button, Card, Logo, Title } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
-import { reminderDate } from '@/lib/maintenance';
 import { maintenancePlan } from '@/lib/plan';
 import { DrivingCard } from '@/components/DrivingCard';
 import { formatMiles, latestReading, vehicleName } from '@/lib/mileage';
@@ -61,7 +60,7 @@ function VehiclePlan({ v }: { v: Vehicle }) {
         <>
           <ClarifyCard v={v} looking={looking} />
           <Pressable accessibilityRole="button" onPress={open}>
-            <NextServiceBox u={top} unit={last.unit} remindOn={settings.maintenanceReminders ? reminderDate(v, top) : undefined} compact />
+            <NextServiceBox u={top} unit={last.unit} compact />
           </Pressable>
           {then.length > 0 && (
             <Card style={{ paddingVertical: space(1) }}>

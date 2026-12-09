@@ -12,7 +12,7 @@ import { RecallsCard } from '@/components/RecallsCard';
 import { TiresCard } from '@/components/TiresCard';
 import { Badge, Body, Button, Card, SectionTitle } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
-import { estimatedToday, milesPerYear, reminderDate, type Upcoming } from '@/lib/maintenance';
+import { estimatedToday, milesPerYear, type Upcoming } from '@/lib/maintenance';
 import { formatMiles, latestReading, todayISO, vehicleName } from '@/lib/mileage';
 import { maintenancePlan, ownerNote } from '@/lib/plan';
 import { effectiveProfile } from '@/lib/priority/profile';
@@ -31,7 +31,7 @@ const FAILED: Record<string, string> = {
 
 export default function Planner() {
   const { id, saved } = useLocalSearchParams<{ id: string; saved?: string }>();
-  const { getVehicle, upsertVehicle, settings } = useStore();
+  const { getVehicle, upsertVehicle } = useStore();
   const { looking, failed: why, refresh } = useScheduleLookup(id);
   const recallCheck = useRecalls(id);
   const [showSuggested, setShowSuggested] = useState(false);
@@ -99,7 +99,7 @@ export default function Planner() {
           <ClarifyCard v={v} looking={looking} />
           <DrivingCard />
           {top ? (
-            <NextServiceBox u={top} unit={last.unit} remindOn={settings.maintenanceReminders ? reminderDate(v, top) : undefined} onDone={() => markDone(top)} />
+            <NextServiceBox u={top} unit={last.unit} onDone={() => markDone(top)} />
           ) : (
             <Card><Body muted>No required services found in this schedule.</Body></Card>
           )}

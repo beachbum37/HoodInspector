@@ -1,11 +1,12 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { Alert, Linking, ScrollView, Switch, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 
 import { Body, Button, Card, SectionTitle, Segmented } from '@/components/ui';
 import { ensurePermission } from '@/lib/reminders';
-import { USAGE_CHOICES } from '@/lib/priority/profile';
+import { vehicleName } from '@/lib/mileage';
+import { effectiveProfile, USAGE_CHOICES } from '@/lib/priority/profile';
 import { useStore } from '@/lib/store';
 import { colors, space } from '@/lib/theme';
 
@@ -86,6 +87,26 @@ export default function Settings() {
         <Button title="Privacy policy" variant="secondary" onPress={() => router.push('/privacy')} />
         <Button title="Delete all data" variant="danger" onPress={wipe} />
       </Card>
+
+      {vehicles.length > 0 && (
+        <Card>
+          <SectionTitle>Vehicle details</SectionTitle>
+          <Body muted style={{ fontSize: 13, marginBottom: space(2) }}>Estimated from each vehicle’s year, make and model. Change them only if they’re wrong.</Body>
+          {vehicles.map((v, i) => {
+            const p = effectiveProfile(v);
+            return (
+              <Pressable key={v.id} accessibilityRole="button" onPress={() => router.push(`/vehicle/${v.id}/profile`)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3), borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Body style={{ fontWeight: '700' }}>{vehicleName(v)}</Body>
+                  <Body muted style={{ fontSize: 13 }}>{[p.engine, p.transmission, p.drivetrain].filter(Boolean).join(' · ') || 'Not enough details to estimate yet'}</Body>
+                </View>
+                <Text style={{ color: colors.inkMuted, fontSize: 20 }}>›</Text>
+              </Pressable>
+            );
+          })}
+        </Card>
+      )}
     </ScrollView>
   );
 }

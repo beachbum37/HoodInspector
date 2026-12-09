@@ -48,13 +48,12 @@ function RiskDetails({ u }: { u: Upcoming }) {
         {why.length ? <InfoButton open={open} label="Why this service" onPress={() => setOpen((o) => !o)} /> : null}
       </View>
       {open ? <InfoBox>{why.map((t) => <Body key={t} style={{ fontSize: 13, lineHeight: 19 }}>{t}</Body>)}</InfoBox> : null}
-      {r?.assumed === 'never' ? <Body style={{ fontSize: 13, color: colors.warn }}>Done before? Tap Mark done, then Done earlier, and we’ll count from then.</Body> : null}
     </View>
   );
 }
 
 /** The single most important line of the app: the next required service, boxed. */
-export function NextServiceBox({ u, unit, remindOn, onDone, compact }: { u: Upcoming; unit: Unit; remindOn?: string; onDone?: () => void; compact?: boolean }) {
+export function NextServiceBox({ u, unit, onDone, compact }: { u: Upcoming; unit: Unit; onDone?: () => void; compact?: boolean }) {
   const [tone, label] = STATUS[u.status];
   const overdue = (u.milesToGo ?? 1) <= 0 || (u.daysToGo ?? 1) <= 0;
   return (
@@ -89,7 +88,6 @@ export function NextServiceBox({ u, unit, remindOn, onDone, compact }: { u: Upco
       )}
       {compact && u.risk ? <Body muted style={{ fontSize: 13 }}>Skipping it risks: {riskText(u)}</Body> : null}
       {!compact ? <RiskDetails u={u} /> : null}
-      {remindOn ? <Body muted style={{ fontSize: 12 }}>We’ll remind you around {formatDate(remindOn)}.</Body> : null}
       {onDone ? <Button title="Mark done" onPress={onDone} style={{ marginTop: space(2) }} /> : null}
     </View>
   );
@@ -112,7 +110,6 @@ export function ChecklistRow({ u, unit, onDone, last, muted }: { u: Upcoming; un
         <Text style={[styles.rowName, muted && { color: colors.inkMuted, fontWeight: '600' }]}>{u.item.name}</Text>
         <Text style={styles.rowWhen}>{when}</Text>
         {u.risk && !muted ? <Text style={styles.rowRisk}>Skipping risks: {riskText(u)}</Text> : null}
-        {u.risk?.assumed === 'never' && !muted ? <Text style={[styles.rowRisk, { color: colors.warn }]}>Done before? Tap the circle to log it</Text> : null}
         {u.risk?.source === 'owners' && !muted ? <View style={{ alignSelf: 'flex-start', marginTop: space(1) }}><Badge tone="muted" text="Owners & mechanics" /></View> : null}
       </View>
       {u.status === 'now' || u.status === 'soon' ? <Badge tone={tone} text={label} /> : null}
